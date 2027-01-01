@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import * as THREE from 'three';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap } from 'lucide-react';
 
@@ -114,7 +114,7 @@ export default function App() {
     };
   },[]);
 
-  const moveStick=(e:React.PointerEvent<HTMLDivElement>)=>{
+  const moveStick=(e:ReactPointerEvent<HTMLDivElement>)=>{
     const rect=e.currentTarget.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
     const dx=e.clientX-cx,dy=e.clientY-cy,limit=rect.width*.34,dist=Math.hypot(dx,dy),scale=dist>limit?limit/dist:1;
     const x=dx*scale/limit,y=dy*scale/limit;
@@ -133,7 +133,7 @@ export default function App() {
       <div className="stick-base" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={resetStick} onPointerCancel={resetStick} aria-label="Movement joystick">
         <div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/>
       </div>
-      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={()=>{controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
+      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
     <div className="bottom-hud">
       <div className="message"><span>✦</span>{message}</div>
