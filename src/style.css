@@ -320,3 +320,70 @@ html,body,#root,.game-shell{overscroll-behavior:none}
  .party-hp-line,.party-xp-line{gap:3px}
  .party-storage-action{min-height:19px;padding:2px 5px}
 }
+
+
+/* Individual Pokémon profile, opened from the six-slot party roster. */
+.party-panel .pokemon-detail{display:flex;flex:1;min-height:0;flex-direction:column;gap:12px;overflow-y:auto;padding:1px 4px 8px 0;overscroll-behavior:contain}
+.pokemon-detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.detail-back{border:0;background:transparent;color:#e7c980;font:700 9px 'Space Grotesk';letter-spacing:.7px;padding:7px 0;touch-action:manipulation}
+.pokemon-detail-toolbar>span{color:#b9c8b8;font:700 7px 'Space Grotesk';letter-spacing:1px}
+.pokemon-detail-hero{display:flex;align-items:center;gap:16px;padding:12px;border:1px solid #ffffff20;border-radius:15px;background:radial-gradient(circle at 20% 50%,#d8bd7a25,transparent 55%),#ffffff08}
+.pokemon-detail-art{display:grid;place-items:center;flex:0 0 clamp(104px,22vw,168px);height:clamp(104px,22vw,168px);border-radius:13px;background:radial-gradient(circle,#e4d4a32c,transparent 72%)}
+.pokemon-detail-art img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 8px #0006)}
+.pokemon-detail-art>span{font-size:64px;color:#e7c980}
+.pokemon-detail-heading{display:flex;min-width:0;flex-direction:column;align-items:flex-start;gap:8px}
+.pokemon-detail-heading>small{font:700 7px 'Space Grotesk';letter-spacing:1.5px;color:#b7c5b3}
+.pokemon-detail-heading h3{margin:0;color:#fff3dd;font:700 clamp(22px,4vw,32px) 'Space Grotesk'}
+.pokemon-detail-heading>strong{font:700 12px 'Space Grotesk';color:#f0d18a}
+.detail-type-list{display:flex;flex-wrap:wrap;gap:5px}
+.type-pill{padding:5px 9px;border:1px solid #ffffff20;border-radius:20px;background:#ffffff12;color:#f5ead2;font:700 8px 'Space Grotesk'}
+.type-ground{background:#9b795044}.type-dark{background:#4c465b}.type-grass{background:#527c4c66}.type-normal{background:#8d897055}.type-water{background:#477b9b66}.type-dragon{background:#7660a866}.type-flying{background:#7777a766}.type-fire{background:#a85c3f66}.type-original{background:#a68b4d66}
+.detail-section{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid #ffffff18;border-radius:12px;background:#ffffff07}
+.detail-section h4{margin:0;color:#e6c982;font:700 8px 'Space Grotesk';letter-spacing:1.3px}
+.detail-status-row{display:grid;grid-template-columns:34px minmax(30px,1fr) auto;align-items:center;gap:8px;color:#e9e9d9;font:700 9px 'Space Grotesk'}
+.detail-status-row strong{font-size:9px}
+.detail-meter{height:8px;overflow:hidden;border-radius:10px;background:#101d17}
+.detail-meter i{display:block;height:100%;border-radius:10px;background:#78b976}
+.detail-meter.exp i{background:#77a8d2}
+.detail-stat-grid,.detail-info-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.detail-stat-grid>div,.detail-info-grid>div{display:flex;min-width:0;flex-direction:column;gap:5px;padding:9px;border-radius:9px;background:#ffffff09}
+.detail-stat-grid small,.detail-info-grid small{color:#aebfac;font:700 6px 'Space Grotesk';letter-spacing:.5px}
+.detail-stat-grid strong,.detail-info-grid strong{overflow-wrap:anywhere;color:#f2ead9;font:700 11px 'Space Grotesk'}
+.detail-ability{padding:10px;border-radius:9px;background:#ffffff09}
+.detail-ability strong{color:#fff0d0;font:700 12px 'Space Grotesk'}
+.detail-ability p{margin:5px 0 0;color:#c6d0c3;font-size:9px;line-height:1.5}
+.detail-move-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.detail-move{display:flex;min-width:0;flex-direction:column;gap:5px;padding:9px;border:1px solid #ffffff16;border-radius:9px;background:#ffffff08}
+.detail-move>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.detail-move>div strong{color:#fff0d0;font:700 10px 'Space Grotesk'}
+.detail-move>div small{color:#b8c8b6;font-size:7px}
+.detail-move>b{align-self:flex-start;color:#e7c77f;font:700 8px 'Space Grotesk'}
+.detail-move p{margin:0;color:#c2cdbf;font-size:8px;line-height:1.4}
+.detail-strongest{color:#d8c58f;font:700 7px 'Space Grotesk';letter-spacing:.4px}
+.detail-evolution{margin:0;color:#c9d3c5;font-size:8px}.detail-evolution strong{color:#f1d38c}
+.detail-actions{display:grid;grid-template-columns:1.3fr 1fr;gap:8px}
+.detail-actions button{min-height:42px;padding:9px;border-radius:9px;font:700 8px 'Space Grotesk';letter-spacing:.5px;touch-action:manipulation}
+.detail-active-button{border:1px solid #f0d18c;background:#d9b66f;color:#25372a}
+.detail-storage-button{border:1px solid #ffffff26;background:#ffffff0b;color:#e6d5ad}
+.detail-actions button:disabled{opacity:.45}
+.party-panel .pokemon-detail::-webkit-scrollbar{width:4px}.party-panel .pokemon-detail::-webkit-scrollbar-thumb{background:#d8bd7a66;border-radius:6px}
+@media(max-width:700px){
+ .party-panel .pokemon-detail{gap:8px}
+ .pokemon-detail-hero{gap:10px;padding:9px}
+ .pokemon-detail-art{flex-basis:clamp(86px,29vw,124px);height:clamp(86px,29vw,124px)}
+ .pokemon-detail-heading{gap:6px}
+ .pokemon-detail-heading h3{font-size:22px}
+ .detail-section{padding:9px;gap:7px}
+ .detail-stat-grid,.detail-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .detail-move-list{grid-template-columns:1fr}
+ .detail-move{padding:8px}
+ .detail-actions button{min-height:44px;font-size:7px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .party-panel .pokemon-detail{gap:7px}
+ .pokemon-detail-hero{padding:7px}
+ .pokemon-detail-art{flex-basis:78px;height:78px}
+ .detail-section{padding:8px;gap:6px}
+ .detail-stat-grid,.detail-info-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .detail-move-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
