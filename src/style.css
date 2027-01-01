@@ -142,3 +142,6 @@ html,body,#root,.game-shell{overscroll-behavior:none}
 .heal-button{margin-top:10px;padding:10px 13px;border:1px solid #d6b675;border-radius:9px;background:#e8bd69;color:#2d3428;font:700 10px 'Space Grotesk';letter-spacing:.4px}
 .heal-button:disabled{opacity:.45}
 @media(max-width:560px){.level-chip{width:100%;margin-left:0;text-align:right}}
+
+.battle-capture{display:block;width:100%;margin:0 0 10px;padding:12px 14px;border:1px solid #f2d18a;border-radius:10px;background:linear-gradient(135deg,#f0cf83,#dba957);color:#263126;font:700 11px 'Space Grotesk';letter-spacing:.65px;box-shadow:0 5px 18px #0003}.battle-capture:disabled{opacity:.45;filter:grayscale(.5)}
+@media(max-width:560px){.battle-capture{padding:10px;font-size:10px;margin-bottom:7px}}
