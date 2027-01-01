@@ -248,3 +248,12 @@ html,body,#root,.game-shell{overscroll-behavior:none}
  .camera-hint{top:auto;bottom:calc(182px + env(safe-area-inset-bottom));right:12px}
 }
 @media(hover:hover) and (pointer:fine){.mobile-controls{opacity:.42;transition:opacity .2s}.mobile-controls:hover{opacity:1}}
+
+
+/* Subtle in-world framing: preserve the 3D scene while adding depth and contrast */
+.game-shell:after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 48%,#18291d18 100%),linear-gradient(180deg,#15281a08 55%,#14251d20 100%)}
+.nav button:focus-visible,.field-action:focus-visible,.control-button:focus-visible,.active-pokemon-chip:focus-visible{outline:2px solid #f0d18c;outline-offset:2px}
+.field-action:active,.nav button:active,.storage-action:active,.collection-tabs button:active{transform:scale(.97)}
+.collection-list::-webkit-scrollbar,.dex-list::-webkit-scrollbar{width:4px}
+.collection-list::-webkit-scrollbar-thumb,.dex-list::-webkit-scrollbar-thumb{background:#d8bd7a66;border-radius:6px}
+@media(prefers-reduced-motion:reduce){.field-action,.nav button,.storage-action{transition:none!important}}
