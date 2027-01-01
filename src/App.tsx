@@ -22,6 +22,7 @@ export default function App() {
   const [party,setParty] = useState<PartyMember[]>(()=>{try{const saved=JSON.parse(window.localStorage.getItem('al-party')||'null') as PartyMember[]|null;if(Array.isArray(saved)&&saved.length)return saved.slice(0,6);const oldTeam=JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];const oldLevel=Math.max(1,Number(window.localStorage.getItem('al-partner-level')||3));const oldXp=Math.max(0,Number(window.localStorage.getItem('al-experience')||0));const members=oldTeam.slice(0,6).map(name=>createPartyMember(name,name==='Wattlekit'?oldLevel:3));if(!members.some(member=>member.name==='Wattlekit'))members.unshift(createPartyMember('Wattlekit',oldLevel));return members.slice(0,6).map(member=>member.name==='Wattlekit'?{...member,xp:oldXp,hp:Math.min(member.maxHp,Math.max(0,Number(window.localStorage.getItem('al-partner-hp')||member.maxHp)))}:member);}catch{return [createPartyMember('Wattlekit')];}});
   const [activePartyIndex,setActivePartyIndex] = useState(()=>Math.max(0,Math.min(5,Number(window.localStorage.getItem('al-active-party')||0))));
   const activeMember=party[activePartyIndex]??party[0]??createPartyMember('Wattlekit');
+  useEffect(()=>{if(activePartyIndex>=party.length)setActivePartyIndex(0);},[activePartyIndex,party.length]);
   const [nearbySpecies,setNearbySpecies] = useState('');
   const [battleTarget,setBattleTarget] = useState('');
   const [battleLevel,setBattleLevel] = useState(3);
