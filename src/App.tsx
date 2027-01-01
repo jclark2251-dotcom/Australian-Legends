@@ -115,6 +115,7 @@ export default function App() {
   },[]);
 
   const moveStick=(e:ReactPointerEvent<HTMLDivElement>)=>{
+    e.preventDefault();
     const rect=e.currentTarget.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
     const dx=e.clientX-cx,dy=e.clientY-cy,limit=rect.width*.34,dist=Math.hypot(dx,dy),scale=dist>limit?limit/dist:1;
     const x=dx*scale/limit,y=dy*scale/limit;
@@ -130,10 +131,10 @@ export default function App() {
     <div className="creature-tag"><span className="tag-dot"/> WATTLEKIT <small>Lv. 3</small></div>
     <div className="camera-hint">DRAG TO LOOK AROUND</div>
     <div className="mobile-controls">
-      <div className="stick-base" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={resetStick} onPointerCancel={resetStick} aria-label="Movement joystick">
+      <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application">
         <div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/>
       </div>
-      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
+      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
     <div className="bottom-hud">
       <div className="message"><span>✦</span>{message}</div>
