@@ -145,3 +145,20 @@ html,body,#root,.game-shell{overscroll-behavior:none}
 
 .battle-capture{display:block;width:100%;margin:0 0 10px;padding:12px 14px;border:1px solid #f2d18a;border-radius:10px;background:linear-gradient(135deg,#f0cf83,#dba957);color:#263126;font:700 11px 'Space Grotesk';letter-spacing:.65px;box-shadow:0 5px 18px #0003}.battle-capture:disabled{opacity:.45;filter:grayscale(.5)}
 @media(max-width:560px){.battle-capture{padding:10px;font-size:10px;margin-bottom:7px}}
+
+/* Regional Pokédex field guide */
+.panel:has(.dex-list){width:min(390px,calc(100% - 24px));max-height:min(72vh,680px);display:flex;flex-direction:column;overflow:hidden}
+.dex-summary{margin:4px 0 10px!important;color:#e7bd69!important;font:700 10px 'Space Grotesk';letter-spacing:.8px}
+.dex-list{overflow-y:auto;overscroll-behavior:contain;padding-right:3px;display:flex;flex-direction:column;gap:7px;min-height:0}
+.dex-entry{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:9px 8px;border:1px solid #ffffff18;border-radius:10px;background:#ffffff09}
+.dex-entry.owned{background:#d5b16b18;border-color:#e9c77766}
+.dex-entry-icon{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#ffffff16;color:#e9d6a8;font:700 14px 'Space Grotesk'}
+.dex-entry.owned .dex-entry-icon{background:#e7bd69;color:#263023}
+.dex-entry-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.dex-entry-copy strong{font:700 11px 'Space Grotesk';color:#f4eddb}
+.dex-entry-copy span{font-size:9px;color:#d9c28d}
+.dex-entry-copy small{font-size:8px;color:#aebeb0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dex-entry em{font:700 7px 'Space Grotesk';font-style:normal;letter-spacing:.4px;color:#aab7a8;text-align:right}
+.dex-entry.owned em{color:#e7bd69}
+.dex-team{font-size:10px!important;margin:10px 0 0!important;padding-top:9px;border-top:1px solid #ffffff20}
+@media(max-width:600px){.panel:has(.dex-list){top:76px;right:12px;max-height:calc(100dvh - 250px);padding:17px;width:min(360px,calc(100% - 24px))}.dex-entry{padding:8px 7px}.dex-entry-copy small{font-size:7px}}
