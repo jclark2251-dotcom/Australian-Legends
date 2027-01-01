@@ -23,3 +23,21 @@
  .mobile-controls{bottom:178px;opacity:.78}
  .stick-base{width:104px;height:104px}
 }
+
+/* Reliable touch input and clear control layering */
+.scene{z-index:0}
+.scene canvas{touch-action:none;user-select:none;-webkit-user-select:none}
+.topbar,.quest-card,.creature-tag,.camera-hint{z-index:2}
+.mobile-controls{z-index:12;bottom:calc(166px + env(safe-area-inset-bottom))}
+.bottom-hud{z-index:10}
+.stick-base,.control-button{touch-action:none;-webkit-user-select:none;user-select:none}
+.stick-base{cursor:grab}
+.stick-base:active{cursor:grabbing}
+@media(max-width:600px){
+ .mobile-controls{bottom:calc(158px + env(safe-area-inset-bottom));padding-left:18px;padding-right:18px}
+ .stick-base{width:112px;height:112px}
+ .stick-knob{width:48px;height:48px}
+ .right-controls{gap:12px}
+ .control-button{width:62px;height:62px}
+}
+@media(min-width:900px){.mobile-controls{bottom:190px}}
