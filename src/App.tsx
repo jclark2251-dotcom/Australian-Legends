@@ -5,7 +5,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
@@ -181,27 +180,56 @@ export default function App() {
     trackGeometry.setAttribute('position',new THREE.Float32BufferAttribute(trackVertices,3));trackGeometry.setIndex(trackIndices);trackGeometry.computeVertexNormals();
     const track=mesh(trackGeometry,new THREE.MeshStandardMaterial({color:'#9b6044',roughness:1,side:THREE.DoubleSide}),scene);
 
-    // Distant stepped sandstone mesas and broken escarpments form a layered horizon.
-    const ridgeMats=[mat('#87513e'),mat('#a96849'),mat('#744735')];
-    for(let i=0;i<15;i++){
-      const x=(i-7)*12+(worldRandom()-.5)*5,z=-58-worldRandom()*18;
-      const baseY=terrainHeightAt(x,z);
-      const width=7+worldRandom()*8,height=8+worldRandom()*12;
-      const mesa=new THREE.Group();mesa.position.set(x,baseY,z);scene.add(mesa);
-      const lower=mesh(new THREE.CylinderGeometry(width*.76,width,height*.62,7,1),ridgeMats[i%3],mesa,0,height*.31,0);
-      lower.rotation.y=worldRandom()*.5;
-      const cap=mesh(new THREE.CylinderGeometry(width*.66,width*.78,height*.22,7,1),ridgeMats[(i+1)%3],mesa,0,height*.68,0);
-      cap.rotation.y=lower.rotation.y+.12;
-      const crown=mesh(new THREE.DodecahedronGeometry(width*.52,1),ridgeMats[i%3],mesa,0,height*.88,0);crown.scale.y=.28;
+    // Irregular faceted sandstone: custom displaced icosahedra with broken silhouettes,
+    // compressed bedding layers and non-uniform erosion rather than round primitive boulders.
+    const rockMaterials=['#80503b','#a96649','#704737','#bd8662','#925c43'].map((colour,i)=>new THREE.MeshStandardMaterial({color:colour,roughness:.96,flatShading:true}));
+    const makeSandstone=(seed:number)=>{
+      const geometry=new THREE.IcosahedronGeometry(1,2);
+      const positions=geometry.attributes.position as THREE.BufferAttribute;
+      for(let v=0;v<positions.count;v++){
+        const x=positions.getX(v),y=positions.getY(v),z=positions.getZ(v);
+        const n=Math.sin(x*8.7+seed*2.1)*Math.cos(z*7.3-seed)*.105+Math.sin(y*13.1+z*5.2+seed)*.055+Math.cos(x*17.2-y*9.1+seed*3)*.025;
+        const strata=Math.sin((y+.18)*19+seed*.7)*.025;
+        const factor=1+n+strata;
+        positions.setXYZ(v,x*factor,y*factor,z*factor);
+      }
+      geometry.computeVertexNormals();return geometry;
+    };
+    const makeOutcrop=(x:number,z:number,size:number,seed:number,parent:THREE.Object3D=scene)=>{
+      const base=terrainHeightAt(x,z),group=new THREE.Group();group.position.set(x,base,z);group.rotation.y=seed*1.71;parent.add(group);
+      const layers=2+Math.floor((seed*7)%3);
+      for(let layer=0;layer<layers;layer++){
+        const height=size*(.34+((seed+layer*.37)%1)*.13);
+        const rock=mesh(makeSandstone(seed+layer*.43),rockMaterials[Math.floor(Math.abs(seed*13+layer*3))%rockMaterials.length],group,(layer%2-.5)*size*.12,height*.42-layer*.035,((layer%3)-1)*size*.08);
+        rock.scale.set(size*(.76-layer*.11)*(1+.13*Math.sin(seed+layer)),height,size*(.62-layer*.07)*(1+.1*Math.cos(seed*2+layer)));
+        rock.rotation.set(.08*Math.sin(seed+layer),seed*.63+layer*.31,.08*Math.cos(seed*1.4+layer));
+      }
+      return group;
+    };
+    // Distant escarpment silhouettes use broad, broken, stratified formations.
+    for(let i=0;i<17;i++){
+      const x=(i-8)*10.5+(worldRandom()-.5)*5,z=-58-worldRandom()*19;
+      const size=6.5+worldRandom()*5.8,base=terrainHeightAt(x,z);
+      const mesa=new THREE.Group();mesa.position.set(x,base,z);scene.add(mesa);
+      for(let ledge=0;ledge<3;ledge++){
+        const chunk=mesh(makeSandstone(i*3+ledge+.5),rockMaterials[(i+ledge)%rockMaterials.length],mesa,(worldRandom()-.5)*size*.35,ledge*size*.42,(worldRandom()-.5)*size*.3);
+        chunk.scale.set(size*(1.15-ledge*.18),size*(.55-ledge*.08),size*(.68-ledge*.08));
+        chunk.rotation.set((worldRandom()-.5)*.12,worldRandom()*Math.PI,(worldRandom()-.5)*.1);
+      }
+      // A broken, stepped cliff face and talus fragments soften the mesa base.
+      for(let talus=0;talus<4;talus++){const angle=talus*Math.PI*.5+worldRandom()*.4,dist=size*(.65+worldRandom()*.25),tx=x+Math.cos(angle)*dist,tz=z+Math.sin(angle)*dist;const fragment=mesh(makeSandstone(i*7+talus),rockMaterials[(i+talus+2)%rockMaterials.length],scene,tx,terrainHeightAt(tx,tz)+size*.16,tz);fragment.scale.set(size*.22,size*.3,size*.24);}
     }
-    // Nearby weathered sandstone outcrops break up the flatter walking areas.
-    const rockMaterials=[mat('#80503b'),mat('#b87855'),mat('#6e493b'),mat('#c18a65')];
-    for(let i=0;i<46;i++){
+    // Foreground rocks are clustered into believable outcrops, with rubble and fractured faces.
+    for(let i=0;i<31;i++){
       const x=(worldRandom()-.5)*92,z=(worldRandom()-.5)*92;
       if(Math.abs(x)<5&&z>-12&&z<8)continue;
-      const scale=.7+worldRandom()*1.9;
-      const rock=mesh(new THREE.DodecahedronGeometry(scale,1),rockMaterials[i%rockMaterials.length],scene,x,terrainHeightAt(x,z)+scale*.24,z);
-      rock.scale.set(1.25,.62+worldRandom()*.28,.95);rock.rotation.set(worldRandom()*.4,worldRandom()*Math.PI,worldRandom()*.35);
+      const size=.8+worldRandom()*1.65;
+      makeOutcrop(x,z,size,worldRandom()*40+i);
+      for(let rubble=0;rubble<2+Math.floor(worldRandom()*3);rubble++){
+        const angle=worldRandom()*Math.PI*2,dist=size*(.7+worldRandom()*.65),rx=x+Math.cos(angle)*dist,rz=z+Math.sin(angle)*dist,rs=.22+worldRandom()*.48;
+        const piece=mesh(makeSandstone(i*4+rubble+worldRandom()),rockMaterials[Math.floor(worldRandom()*rockMaterials.length)],scene,rx,terrainHeightAt(rx,rz)+rs*.42,rz);
+        piece.scale.set(rs*(1.1+worldRandom()*.7),rs*(.45+worldRandom()*.5),rs*(.8+worldRandom()*.5));
+      }
     }
 
     // Eucalypts have leaning trunks, visible branches and irregular, airy crowns.
@@ -249,15 +277,26 @@ export default function App() {
     // A shallow outback waterhole with a natural rocky bank and subtle reflective surface.
     const waterX=-15,waterZ=-22,waterY=terrainHeightAt(waterX,waterZ);
     const shore=mesh(new THREE.CircleGeometry(6.7,56),mat('#8c6548'),scene,waterX,waterY+.045,waterZ);shore.rotation.x=-Math.PI/2;
-    const waterGeometry=new THREE.CircleGeometry(5.65,64);
-    const water=new Reflector(waterGeometry,{clipBias:.003,textureWidth:512,textureHeight:512,color:0x8da9a3});water.position.set(waterX,waterY+.105,waterZ);water.rotation.x=-Math.PI/2;water.name='waterhole-planar-reflection';scene.add(water);
-    const waterOverlay=new THREE.Mesh(new THREE.CircleGeometry(5.61,64),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uTint:{value:new THREE.Color('#75aaa3')}},vertexShader:'varying vec2 vUv;varying vec3 vView;varying vec3 vNormal;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vView=-mv.xyz;vNormal=normalize(normalMatrix*normal);gl_Position=projectionMatrix*mv;}',fragmentShader:'uniform float uTime;uniform vec3 uTint;varying vec2 vUv;varying vec3 vView;varying vec3 vNormal;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}void main(){vec2 p=vUv*17.0+vec2(uTime*.035,-uTime*.022);float n=noise(p+noise(p*1.7));float caustic=pow(max(0.0,1.0-abs(n-.48)*5.0),5.0);float fresnel=pow(1.0-max(0.0,dot(normalize(vNormal),normalize(vView))),3.0);float alpha=.12+caustic*.22+fresnel*.32;gl_FragColor=vec4(uTint*(.78+caustic*.65)+vec3(.18,.23,.18)*fresnel,alpha);}'}));
-    const waterSheen=mesh(new THREE.CircleGeometry(5.61,64),waterOverlay.material,scene,waterX,waterY+.118,waterZ);waterSheen.rotation.x=-Math.PI/2;
+    // A natural inland waterhole: opaque, dark mineral-green water with subdued ripples.
+    // Avoid mirror-like planar reflections, which made the surface read as ice.
+    const poolGeometry=new THREE.CircleGeometry(5.58,96);
+    const poolPositions=poolGeometry.attributes.position as THREE.BufferAttribute;
+    for(let i=0;i<poolPositions.count;i++){
+      const px=poolPositions.getX(i),py=poolPositions.getY(i),radius=Math.hypot(px,py);
+      if(radius>0.001){const angle=Math.atan2(py,px);const edge=1+.035*Math.sin(angle*5+1.2)+.022*Math.sin(angle*9-.7);poolPositions.setXY(i,px*edge,py*edge);}
+    }
+    poolGeometry.computeVertexNormals();
+    const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#344f43',roughness:.34,metalness:0,clearcoat:.22,clearcoatRoughness:.42,transparent:false});
+    const water=mesh(poolGeometry,waterMaterial,scene,waterX,waterY+.105,waterZ);water.rotation.x=-Math.PI/2;water.name='natural-waterhole';
+    const waterOverlay=new THREE.Mesh(new THREE.CircleGeometry(5.53,96),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform float uTime;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}void main(){vec2 p=vUv*vec2(19.0,13.0)+vec2(uTime*.012,-uTime*.008);float n=noise(p)+noise(p*2.0)*.24;float ripple=pow(max(0.0,1.0-abs(n-.52)*9.0),7.0);float caustic=pow(max(0.0,1.0-abs(noise(p*.42)-.5)*7.0),9.0);float alpha=ripple*.075+caustic*.025;gl_FragColor=vec4(.55,.66,.52,alpha);}'}));
+    const waterSheen=mesh(new THREE.CircleGeometry(5.51,96),waterOverlay.material,scene,waterX,waterY+.113,waterZ);waterSheen.rotation.x=-Math.PI/2;
+    const rippleMaterial=new THREE.MeshBasicMaterial({color:'#a0aa83',transparent:true,opacity:.13,depthWrite:false});
+    for(let i=0;i<4;i++){const ripple=mesh(new THREE.TorusGeometry(.55+i*.52,.012,5,72),rippleMaterial,scene,waterX+(i%2-.5)*1.1,waterY+.12,waterZ+(i%2-.5)*.7);ripple.rotation.x=-Math.PI/2;ripple.scale.set(1.35,.72,1);}
     for(let i=0;i<26;i++){
       const angle=worldRandom()*Math.PI*2,radius=5.9+worldRandom()*1.4,size=.25+worldRandom()*.65;
       const x=waterX+Math.cos(angle)*radius,z=waterZ+Math.sin(angle)*radius;
-      const stone=mesh(new THREE.DodecahedronGeometry(size,0),rockMaterials[i%rockMaterials.length],scene,x,terrainHeightAt(x,z)+size*.25,z);
-      stone.scale.set(1.3,.65,.9);
+      const stone=mesh(makeSandstone(100+i),rockMaterials[i%rockMaterials.length],scene,x,terrainHeightAt(x,z)+size*.22,z);
+      stone.scale.set(1.25,.52,.92);stone.rotation.set(.12*worldRandom(),worldRandom()*Math.PI,.1*worldRandom());
     }
     const reedMat=mat('#657d4b');
     for(let i=0;i<18;i++){
