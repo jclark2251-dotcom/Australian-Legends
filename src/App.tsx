@@ -18,11 +18,11 @@ export default function App() {
   const [panel,setPanel] = useState<Panel>(null);
   const [message,setMessage] = useState('Explore the Red Centre. A wild Wattlekit is just ahead.');
   const [team,setTeam] = useState<string[]>(()=>{try{return JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];}catch{return [];}});
-  const [caught,setCaught] = useState(()=>{try{return (JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[]).includes('Wattlekit');}catch{return false;}});
-  const [nearby,setNearby] = useState(false);
+  const [nearbySpecies,setNearbySpecies] = useState('');
+  const [battleTarget,setBattleTarget] = useState('');
   const [capsules,setCapsules] = useState(5);
-  const creatureRef = useRef<THREE.Group|null>(null);
-  const caughtRef = useRef(caught);
+  const wildRefs = useRef<Array<{name:string;group:THREE.Group;marker:THREE.Mesh}>>([]);
+  const caughtRef = useRef(team.includes('Wattlekit'));
   const [stick,setStick] = useState({x:0,y:0});
   const [sprinting,setSprinting] = useState(false);
   const [stamina,setStamina] = useState(100);
@@ -33,6 +33,10 @@ export default function App() {
   const [healingHerbs,setHealingHerbs] = useState(()=>Number(window.localStorage.getItem('al-healing-herbs')||2));
   const staminaRef = useRef(100);
   const staminaUiClock = useRef(0);
+
+  useEffect(()=>{
+    wildRefs.current.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;if(entity.name==='Wattlekit')caughtRef.current=owned;});
+  },[team]);
 
   useEffect(()=>{
     window.localStorage.setItem('al-experience',String(experience));
@@ -160,12 +164,17 @@ export default function App() {
     const tail=mesh(new THREE.SphereGeometry(.19,14,10),furDark,creature,0,.75,-.95);tail.scale.set(.8,.8,1.2);
     creature.scale.setScalar(1.12);
     creature.position.set(0,0,-5.2);
-    scene.add(creature);creatureRef.current=creature;creature.visible=!caughtRef.current;
+    scene.add(creature);creature.visible=!caughtRef.current;
     // A separate ground ring and beacon stay visible even while the creature turns.
     const ring=mesh(new THREE.TorusGeometry(1.35,.045,10,64),new THREE.MeshBasicMaterial({color:'#ffe29a'}),scene,0,.08,-5.2);
     ring.rotation.x=-Math.PI/2;ring.visible=!caughtRef.current;
     const beacon=mesh(new THREE.CylinderGeometry(.035,.035,2.8,10,1,true),new THREE.MeshBasicMaterial({color:'#ffe6a8',transparent:true,opacity:.22,depthWrite:false}),scene,0,3.05,-5.2);
     const beaconTop=mesh(new THREE.SphereGeometry(.16,14,12),new THREE.MeshBasicMaterial({color:'#fff0b7'}),scene,0,4.55,-5.2);beacon.visible=!caughtRef.current;beaconTop.visible=!caughtRef.current;
+    // Red Centre encounter group: procedural placeholder silhouettes with distinct palettes.
+    const wildEntities:Array<{name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number}>=[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0}];
+    const variants=[{name:'Sandile',colour:'#b18a48',x:-8,z:-10,speed:.42},{name:'Trapinch',colour:'#c56e3e',x:8,z:-13,speed:.28},{name:'Cacnea',colour:'#71934f',x:-11,z:5,speed:.24},{name:'Kangaskhan',colour:'#8d9b9a',x:11,z:1,speed:.34}];
+    variants.forEach((variant,index)=>{const group=creature.clone(true);group.position.set(variant.x,0,variant.z);group.scale.setScalar(index===3?1.34:index===1?.82:1.02);group.traverse(object=>{if(object instanceof THREE.Mesh){const source=object.material;const materials=Array.isArray(source)?source.map(material=>material.clone()):source.clone();object.material=materials;if(Array.isArray(materials))materials.forEach(material=>{if('color' in material)(material as THREE.MeshStandardMaterial).color.set(variant.colour);});else if('color' in materials)(materials as THREE.MeshStandardMaterial).color.set(variant.colour);}});scene.add(group);const marker=mesh(new THREE.TorusGeometry(index===3?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:index===2?'#a7d58a':'#ffe29a'}),scene,variant.x,.08,variant.z);marker.rotation.x=-Math.PI/2;wildEntities.push({name:variant.name,group,marker,target:new THREE.Vector3(variant.x+(Math.random()-.5)*2,0,variant.z+(Math.random()-.5)*2),speed:variant.speed,phase:index*.9});});
+    wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker}));wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});caughtRef.current=team.includes('Wattlekit');
 
     // Explorer character with layered clothing, face, hat, gloves, boots and field backpack.
     const player=new THREE.Group();
@@ -249,7 +258,6 @@ export default function App() {
     renderer.domElement.addEventListener('lostpointercapture',pointerUp);
     renderer.domElement.addEventListener('wheel',wheelZoom,{passive:false});
     const clock=new THREE.Clock();
-    const wanderTarget=new THREE.Vector3(1.1,0,-5.7);
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
@@ -292,19 +300,8 @@ export default function App() {
       torso.scale.y=1+Math.sin(elapsed*2.2)*.012;
       headGroup.rotation.x=moving?Math.sin(elapsed*gaitRate*2)*.025:Math.sin(elapsed*1.1)*.025;
       headGroup.rotation.y=Math.sin(elapsed*.7)*.035;
-      if(!caughtRef.current){
-        wanderElapsed+=dt;
-        if(wanderElapsed>4){wanderElapsed=0;wanderTarget.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}
-        const direction=wanderTarget.clone().sub(creature.position);direction.y=0;
-        if(direction.length()>.2){direction.normalize();creature.position.addScaledVector(direction,dt*.32);creature.rotation.y=Math.atan2(direction.x,direction.z);}
-        creature.position.y=Math.sin(elapsed*2.1)*.045;
-        legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);
-        ring.position.x=creature.position.x;ring.position.z=creature.position.z;
-        beacon.position.x=creature.position.x;beacon.position.z=creature.position.z;
-        beaconTop.position.x=creature.position.x;beaconTop.position.z=creature.position.z;
-        proximityElapsed+=dt;
-        if(proximityElapsed>.2){proximityElapsed=0;setNearby(player.position.distanceTo(creature.position)<4.8);}
-      }
+      wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.035)entity.target.set(entity.group.position.x+(Math.random()-.5)*5,0,entity.group.position.z+(Math.random()-.5)*5);const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}entity.group.position.y=Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.z=entity.group.position.z;}});
+      proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
       const horizontal=Math.cos(cameraPitch)*cameraDistance;
       const offset=new THREE.Vector3(-Math.sin(cameraYaw)*horizontal,Math.sin(cameraPitch)*cameraDistance,Math.cos(cameraYaw)*horizontal);
@@ -320,7 +317,7 @@ export default function App() {
       active=false;window.removeEventListener('resize',resize);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
       renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('pointermove',pointerMove);
       renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);renderer.domElement.removeEventListener('lostpointercapture',pointerUp);renderer.domElement.removeEventListener('wheel',wheelZoom);
-      creatureRef.current=null;renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
+      wildRefs.current=[];renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
     };
   },[]);
 
@@ -333,36 +330,22 @@ export default function App() {
   };
   const resetStick=()=>{setStick({x:0,y:0});controls.current.x=0;controls.current.y=0;};
   const jump=()=>{if(staminaRef.current<12){setMessage('You need more stamina before jumping.');return;}staminaRef.current=Math.max(0,staminaRef.current-12);setStamina(Math.round(staminaRef.current));controls.current.jump=true;setMessage('You leap over the red earth.');};
-  const interact=()=>{
-    if(caught){setMessage('Wattlekit is already travelling with your team.');return;}
-    if(!nearby){setMessage('Move closer to the Wattlekit ahead.');return;}
-    setMessage('Wattlekit is watching you curiously. Tap THROW to try a capture capsule.');
-  };
-  const startBattle=()=>{if(!nearby){setMessage('Move closer to the wild Pokémon before starting a battle.');return;}setBattleOpen(true);setMessage('A wild Pokémon battle has started!');};
-  const throwCapsule=()=>{
-    if(caught){setMessage('You already caught Wattlekit. Check your Pokédex or team.');return;}
-    if(!nearby){setMessage('You are too far away. Get closer before throwing a capsule.');return;}
-    if(capsules<=0){setMessage('You are out of capture capsules.');return;}
-    setCapsules(value=>Math.max(0,value-1));
-    if(Math.random()<.58){
-      caughtRef.current=true;if(creatureRef.current)creatureRef.current.visible=false;
-      setCaught(true);setTeam(current=>current.includes('Wattlekit')?current:[...current,'Wattlekit']);setNearby(false);
-      setMessage('Capture successful! Wattlekit has joined your team and been added to the Pokédex.');
-    }else setMessage('The capsule shook, then opened! Wattlekit escaped. Try again while you are close.');
-  };
+  const interact=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon to observe it.');return;}setMessage(nearbySpecies+' is watching you curiously. Tap THROW to try a capture capsule, or BATTLE to weaken it first.');};
+  const startBattle=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon before starting a battle.');return;}setBattleTarget(nearbySpecies);setBattleOpen(true);setMessage('A wild '+nearbySpecies+' battle has started!');};
+  const throwCapsule=()=>{if(!nearbySpecies){setMessage('You are too far away. Get closer to a wild Pokémon.');return;}if(capsules<=0){setMessage('You are out of capture capsules.');return;}const target=nearbySpecies;setCapsules(value=>Math.max(0,value-1));if(Math.random()<.58){setTeam(current=>current.includes(target)?current:[...current,target]);setNearbySpecies('');setMessage('Capture successful! '+target+' has joined your team and been added to the Pokédex.');}else setMessage('The capsule shook, then opened! '+target+' escaped. Try again while you are close.');};
   return <main className="game-shell">
     <div className="scene" ref={mount}/>
     <header className="topbar"><div className="brand"><span className="brand-mark">✦</span><div><strong>AUSTRALIAN LEGENDS</strong><small>FIELD EXPEDITION 01</small></div></div><div className="region"><span className="live-dot"/> RED CENTRE <span>☀ 26°</span></div></header>
-    <section className="quest-card"><small>FIELD RESEARCH</small><strong>Discover the Red Centre</strong><span>Explore the outback and meet its wild inhabitants.</span><div className="progress"><i/></div><small>{caught?'02':'01'} / 05 DISCOVERIES</small></section>
+    <section className="quest-card"><small>FIELD RESEARCH</small><strong>Discover the Red Centre</strong><span>Explore the outback and meet its wild inhabitants.</span><div className="progress"><i style={{width:Math.min(100,team.length/5*100)+'%'}}/></div><small>{Math.min(5,team.length)} / 05 DISCOVERIES</small></section>
     <section className="status-hud"><div className="status-line"><span>EXPLORER</span><b>HP</b><div className="meter hp"><i style={{width:partnerHp+'%'}}/></div><strong>{partnerHp}</strong></div><div className="status-line"><span>STAMINA</span><b>SP</b><div className="meter stamina"><i style={{width:stamina+'%'}}/></div><strong>{stamina}</strong></div><div className="team-status"><span>PARTY</span>{Array.from({length:6},(_,i)=><i key={i} className={i<team.length?'filled':''}>{i<team.length?team[i].slice(0,1).toUpperCase():'+'}</i>)}<small>{team.length}/6</small><span className="level-chip">LV {partnerLevel} · {experience}/100 XP</span></div></section>
-    {!caught&&<div className="creature-tag"><span className="tag-dot"/> WATTLEKIT <small>Lv. 3</small>{nearby&&<small> · IN RANGE</small>}</div>}
+    {nearbySpecies&&<div className="creature-tag"><span className="tag-dot"/> {nearbySpecies.toUpperCase()} <small>WILD</small><small> · IN RANGE</small></div>}}
     <div className="camera-hint">DRAG TO LOOK · PINCH TO ZOOM</div>
     <div className="mobile-controls">
       <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
-    <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={startBattle} disabled={!nearby||partnerHp<=0}>BATTLE</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
-    {battleOpen&&<BattleOverlay team={team} level={partnerLevel} initialHp={partnerHp} capsules={capsules} onCapture={(enemyHp)=>{if(capsules<=0)return false;setCapsules(value=>Math.max(0,value-1));const chance=Math.min(.88,.45+(35-enemyHp)*.012);if(Math.random()<chance){setTeam(current=>current.includes('Dustimp')?current:[...current,'Dustimp']);return true;}return false;}} onClose={(result,remainingHp)=>{setBattleOpen(false);setPartnerHp(remainingHp);if(result==='capture'){const nextXp=experience+20;setExperience(nextXp%100);if(nextXp>=100)setPartnerLevel(value=>value+1);setMessage('Capture successful! Dustimp joined your team and earned 20 XP.');}else if(result==='win'){const nextXp=experience+35;setExperience(nextXp%100);if(nextXp>=100){setPartnerLevel(value=>value+1);setMessage('Victory! Wattlekit levelled up to Lv. '+(partnerLevel+1)+'!');}else setMessage('Victory! Wattlekit earned 35 XP.');}else if(result==='lost')setMessage('Wattlekit needs healing. Use a healing herb from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
+    <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{nearbySpecies?'OBSERVE':'APPROACH'}</button><button className="action" onClick={startBattle} disabled={!nearbySpecies||partnerHp<=0}>BATTLE</button><button className="action" onClick={throwCapsule} disabled={!nearbySpecies||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
+    {battleOpen&&<BattleOverlay team={team} enemyName={battleTarget||'Wattlekit'} level={partnerLevel} initialHp={partnerHp} capsules={capsules} onCapture={(enemyHp)=>{if(capsules<=0||!battleTarget)return false;setCapsules(value=>Math.max(0,value-1));const chance=Math.min(.88,.45+(35-enemyHp)*.012);if(Math.random()<chance){setTeam(current=>current.includes(battleTarget)?current:[...current,battleTarget]);return true;}return false;}} onClose={(result,remainingHp)=>{setBattleOpen(false);setPartnerHp(remainingHp);if(result==='capture'){const nextXp=experience+20;setExperience(nextXp%100);if(nextXp>=100)setPartnerLevel(value=>value+1);setMessage('Capture successful! '+battleTarget+' joined your team and earned 20 XP.');}else if(result==='win'){const nextXp=experience+35;setExperience(nextXp%100);if(nextXp>=100){setPartnerLevel(value=>value+1);setMessage('Victory! Your partner levelled up to Lv. '+(partnerLevel+1)+'!');}else setMessage('Victory! Your partner earned 35 XP.');}else if(result==='lost')setMessage('Your partner needs healing. Use a healing herb from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
     {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<><p className="dex-summary">{team.length} captured · {FIELD_SPECIES.length} regional entries</p><div className="dex-list">{FIELD_SPECIES.map(species=>{const owned=team.includes(species.name);return <article className={'dex-entry'+(owned?' owned':'')} key={species.name}><div className="dex-entry-icon">{owned?'✓':species.status==='prototype'?'✦':'?'}</div><div className="dex-entry-copy"><strong>{owned?species.name:'???'}</strong><span>{owned?species.type:species.status==='prototype'?'Prototype species':'Undiscovered species'}</span><small>{species.habitat} · {species.region}</small></div><em>{owned?'CAUGHT':species.status==='prototype'?'PROTOTYPE':'UNKNOWN'}</em></article>;})}</div><p className="dex-team">Your team: {team.length?team.join(', '):'No Pokémon caught yet'}</p></>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2<br/>Stamina: {stamina}/100<br/>Wattlekit: Lv. {partnerLevel} · {experience}/100 XP<br/>HP: {partnerHp}/100<br/>Healing herbs: {healingHerbs}<br/><button className="heal-button" disabled={partnerHp>=100||healingHerbs<=0} onClick={()=>{setPartnerHp(value=>Math.min(100,value+45));setHealingHerbs(value=>Math.max(0,value-1));setMessage('You used a healing herb. Wattlekit recovered 45 HP.');}}>USE HEALING HERB (+45 HP)</button></p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
   </main>;
 }
