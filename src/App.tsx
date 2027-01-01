@@ -17,6 +17,24 @@ const mesh = (geometry:THREE.BufferGeometry, material:THREE.Material, parent:THR
 const POKEMON_ARTWORK:Record<string,string>={Kangaskhan:'115',Komala:'775',Flygon:'330',Krookodile:'553',Tropius:'357',Camerupt:'323',Pelipper:'279',Ampharos:'181',Lapras:'131',Sandile:'551',Krokorok:'552',Trapinch:'328',Vibrava:'329',Cacnea:'331',Cacturne:'332',Psyduck:'54',Croagunk:'453',Mareep:'179',Wooloo:'831',Shroomish:'285',Corsola:'222',Wailmer:'320'};
 const pokemonArtwork=(name:string)=>POKEMON_ARTWORK[name]?'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'+POKEMON_ARTWORK[name]+'.png':null;
 
+const fract=(value:number)=>value-Math.floor(value);
+const hash2=(x:number,z:number)=>fract(Math.sin(x*127.1+z*311.7)*43758.5453);
+const smoothNoise=(x:number,z:number)=>{
+  const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
+  const sx=fx*fx*(3-2*fx),sz=fz*fz*(3-2*fz);
+  const a=hash2(ix,iz),b=hash2(ix+1,iz),c=hash2(ix,iz+1),d=hash2(ix+1,iz+1);
+  return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz)*2-1;
+};
+const terrainHeightAt=(x:number,z:number)=>{
+  const broad=smoothNoise(x*.018+13,z*.018-7)*1.45;
+  const medium=smoothNoise(x*.052-4,z*.052+9)*.58;
+  const fine=smoothNoise(x*.14+2,z*.14)*.13;
+  const ridgeLine=Math.exp(-Math.pow((z+37+Math.sin(x*.075)*5)/8,2))*1.55;
+  const easternRise=Math.exp(-Math.pow((x-31)/12,2))*Math.max(0,Math.sin((z+25)*.055))*.8;
+  const spawnFlatten=Math.exp(-((x*x)+(z-1)*(z-1))/210)*.78;
+  return broad+medium+fine+ridgeLine+easternRise-spawnFlatten;
+};
+
 export default function App() {
   const mount = useRef<HTMLDivElement>(null);
   const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false});
@@ -90,67 +108,145 @@ export default function App() {
     sun.shadow.bias=-0.00025;scene.add(sun);
     const fill=new THREE.DirectionalLight(0xc4d9df,.75);fill.position.set(18,10,-20);scene.add(fill);
 
-    // Layered red-earth terrain with natural colour variation.
-    const groundGeometry=new THREE.PlaneGeometry(220,220,110,110);
+    // Procedural Red Centre landscape: seeded terrain, layered earth texture and natural elevation.
+    const worldRandom=(()=>{let seed=91357;return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};})();
+    const groundGeometry=new THREE.PlaneGeometry(220,220,180,180);
     const groundPositions=groundGeometry.attributes.position as THREE.BufferAttribute;
     const groundColours:number[]=[];
     for(let i=0;i<groundPositions.count;i++){
-      const x=groundPositions.getX(i),z=groundPositions.getY(i);
-      const broad=Math.sin(x*.075)*Math.cos(z*.061)*.13;
-      const fine=Math.sin(x*.31+z*.17)*Math.cos(z*.27)*.045;
-      groundPositions.setZ(i,broad+fine);
-      const shade=.84+(Math.sin(x*.12)*Math.cos(z*.09)+1)*.075+Math.sin(x*.7+z*.4)*.018;
-      groundColours.push(.65*shade,.34*shade,.22*shade);
+      const x=groundPositions.getX(i),z=-groundPositions.getY(i),height=terrainHeightAt(x,z);
+      groundPositions.setZ(i,height);
+      const grain=smoothNoise(x*.32,z*.32)*.035+smoothNoise(x*.9,z*.9)*.018;
+      const grassPatch=Math.max(0,smoothNoise(x*.075+21,z*.075-3)-.27)*.13;
+      const rockExposure=THREE.MathUtils.clamp((height-1.15)*.12,0,.16);
+      const shade=1+grain-grassPatch*.18;
+      groundColours.push(THREE.MathUtils.clamp((.61+rockExposure)*shade,0,1),THREE.MathUtils.clamp((.315+grassPatch+rockExposure*.12)*shade,0,1),THREE.MathUtils.clamp((.19+rockExposure*.04)*shade,0,1));
     }
     groundGeometry.setAttribute('color',new THREE.Float32BufferAttribute(groundColours,3));
     groundGeometry.computeVertexNormals();
-    const ground=mesh(groundGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),scene);
+
+    // A small generated texture gives the earth fine gravel, wind streaks and mineral variation.
+    const earthCanvas=document.createElement('canvas');earthCanvas.width=512;earthCanvas.height=512;
+    const earthContext=earthCanvas.getContext('2d');
+    if(earthContext){
+      earthContext.fillStyle='#b36d4b';earthContext.fillRect(0,0,512,512);
+      for(let i=0;i<14500;i++){
+        const shade=worldRandom(),size=.35+worldRandom()*2.1;
+        earthContext.fillStyle=shade>.52?'rgba(74,43,31,0.13)':'rgba(242,177,119,0.16)';
+        earthContext.beginPath();earthContext.ellipse(worldRandom()*512,worldRandom()*512,size,size*.55,worldRandom()*Math.PI,0,Math.PI*2);earthContext.fill();
+      }
+      for(let i=0;i<90;i++){
+        earthContext.strokeStyle=i%2?'rgba(93,54,39,0.07)':'rgba(241,183,132,0.08)';
+        earthContext.lineWidth=.5+worldRandom()*1.2;earthContext.beginPath();
+        const x=worldRandom()*512,y=worldRandom()*512;
+        earthContext.moveTo(x,y);earthContext.quadraticCurveTo(x+(worldRandom()-.5)*90,y+(worldRandom()-.5)*35,x+(worldRandom()-.5)*150,y+(worldRandom()-.5)*55);earthContext.stroke();
+      }
+    }
+    const earthTexture=new THREE.CanvasTexture(earthCanvas);
+    earthTexture.wrapS=earthTexture.wrapT=THREE.RepeatWrapping;earthTexture.repeat.set(22,22);
+    earthTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const ground=mesh(groundGeometry,new THREE.MeshStandardMaterial({map:earthTexture,vertexColors:true,roughness:1}),scene);
     ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
-    const earthColours=['#bd7650','#8e4f37','#d18a5c','#9d593e','#c27a50'];
-    for(let i=0;i<115;i++){
-      const patch=mesh(new THREE.CircleGeometry(1,12),mat(earthColours[i%earthColours.length]),scene,(Math.random()-.5)*115,.018,(Math.random()-.5)*115);
-      patch.rotation.x=-Math.PI/2;patch.scale.set(1.5+Math.random()*5,.7+Math.random()*3,1);patch.material=(patch.material as THREE.MeshStandardMaterial).clone();(patch.material as THREE.MeshStandardMaterial).transparent=true;(patch.material as THREE.MeshStandardMaterial).opacity=.22;
+
+    // A softly winding, compacted-earth track follows the terrain instead of floating above it.
+    const trackCurve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(1,0,5),new THREE.Vector3(-2,0,-5),new THREE.Vector3(-5,0,-16),
+      new THREE.Vector3(-1,0,-27),new THREE.Vector3(7,0,-38),new THREE.Vector3(11,0,-53)
+    ]);
+    const trackVertices:number[]=[];const trackIndices:number[];const trackSegments=100;
+    for(let i=0;i<=trackSegments;i++){
+      const t=i/trackSegments,point=trackCurve.getPoint(t),tangent=trackCurve.getTangent(t);
+      const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+      const width=1.35+Math.sin(t*Math.PI)*.45;
+      for(const sign of [-1,1]){
+        const x=point.x+side.x*width*sign,z=point.z+side.z*width*sign;
+        trackVertices.push(x,terrainHeightAt(x,z)+.035,-z);
+      }
+      if(i<trackSegments){const a=i*2;trackIndices.push(a,a+1,a+2,a+1,a+3,a+2);}
     }
-    // Distant sandstone escarpments create a recognisable outback horizon.
-    const ridgeMat=mat('#87513e'),ridgeLight=mat('#a96849');
-    for(let i=0;i<13;i++){
-      const ridge=mesh(new THREE.ConeGeometry(7+Math.random()*8,10+Math.random()*13,5),i%2?ridgeMat:ridgeLight,scene,(i-6)*13,4,-48-Math.random()*20);
-      ridge.scale.z=.65;ridge.rotation.y=Math.random()*.8;
+    const trackGeometry=new THREE.BufferGeometry();
+    trackGeometry.setAttribute('position',new THREE.Float32BufferAttribute(trackVertices,3));trackGeometry.setIndex(trackIndices);trackGeometry.computeVertexNormals();
+    const track=mesh(trackGeometry,new THREE.MeshStandardMaterial({color:'#9b6044',roughness:1,side:THREE.DoubleSide}),scene);
+
+    // Distant stepped sandstone mesas and broken escarpments form a layered horizon.
+    const ridgeMats=[mat('#87513e'),mat('#a96849'),mat('#744735')];
+    for(let i=0;i<15;i++){
+      const x=(i-7)*12+(worldRandom()-.5)*5,z=-58-worldRandom()*18;
+      const baseY=terrainHeightAt(x,z);
+      const width=7+worldRandom()*8,height=8+worldRandom()*12;
+      const mesa=new THREE.Group();mesa.position.set(x,baseY,z);scene.add(mesa);
+      const lower=mesh(new THREE.CylinderGeometry(width*.76,width,height*.62,7,1),ridgeMats[i%3],mesa,0,height*.31,0);
+      lower.rotation.y=worldRandom()*.5;
+      const cap=mesh(new THREE.CylinderGeometry(width*.66,width*.78,height*.22,7,1),ridgeMats[(i+1)%3],mesa,0,height*.68,0);
+      cap.rotation.y=lower.rotation.y+.12;
+      const crown=mesh(new THREE.DodecahedronGeometry(width*.52,1),ridgeMats[i%3],mesa,0,height*.88,0);crown.scale.y=.28;
     }
-    // Eucalypts: branching trunks, layered foliage and varied silhouettes.
-    const bark=mat('#68513e'),leafA=mat('#536f55'),leafB=mat('#78906a'),leafC=mat('#3f604d');
-    for(let i=0;i<42;i++){
-      const x=(Math.random()-.5)*76,z=(Math.random()-.5)*76;
+    // Nearby weathered sandstone outcrops break up the flatter walking areas.
+    const rockMaterials=[mat('#80503b'),mat('#b87855'),mat('#6e493b'),mat('#c18a65')];
+    for(let i=0;i<46;i++){
+      const x=(worldRandom()-.5)*92,z=(worldRandom()-.5)*92;
+      if(Math.abs(x)<5&&z>-12&&z<8)continue;
+      const scale=.7+worldRandom()*1.9;
+      const rock=mesh(new THREE.DodecahedronGeometry(scale,1),rockMaterials[i%rockMaterials.length],scene,x,terrainHeightAt(x,z)+scale*.24,z);
+      rock.scale.set(1.25,.62+worldRandom()*.28,.95);rock.rotation.set(worldRandom()*.4,worldRandom()*Math.PI,worldRandom()*.35);
+    }
+
+    // Eucalypts have leaning trunks, visible branches and irregular, airy crowns.
+    const bark=mat('#68513e'),barkLight=mat('#92745a'),leafA=mat('#536f55'),leafB=mat('#78906a'),leafC=mat('#3f604d');
+    for(let i=0;i<54;i++){
+      const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
-      const tree=new THREE.Group();tree.position.set(x,0,z);scene.add(tree);
-      const h=2.4+Math.random()*2.2;
-      const trunk=mesh(new THREE.CylinderGeometry(.13,.25,h,8),bark,tree,0,h/2,0);trunk.rotation.z=(Math.random()-.5)*.12;
+      const tree=new THREE.Group();tree.position.set(x,terrainHeightAt(x,z),z);tree.rotation.y=worldRandom()*Math.PI*2;scene.add(tree);
+      const h=2.8+worldRandom()*3.1,lean=(worldRandom()-.5)*.2;
+      const trunk=mesh(new THREE.CylinderGeometry(.12,.28,h,9),i%3===0?barkLight:bark,tree,lean,h/2,0);trunk.rotation.z=lean;
       for(let b=0;b<3;b++){
-        const branch=mesh(new THREE.CylinderGeometry(.045,.09,1.1,6),bark,tree,(Math.random()-.5)*.5,h*.65+b*.25,0);
-        branch.rotation.z=(b-1)*.7;
+        const branch=mesh(new THREE.CylinderGeometry(.035,.095,1.2+worldRandom()*.5,7),bark,tree,(worldRandom()-.5)*.6,h*.55+b*.24,0);
+        branch.rotation.z=(b-1)*.72+lean;branch.rotation.x=(worldRandom()-.5)*.6;
       }
-      for(let c=0;c<4;c++){
-        const crown=mesh(new THREE.IcosahedronGeometry(.8+Math.random()*.45,1),[leafA,leafB,leafC][c%3],tree,(Math.random()-.5)*.85,h+.35+(Math.random()-.5)*.55,(Math.random()-.5)*.65);
-        crown.scale.set(1.05,1.25,.9);
-      }
-    }
-    // Low scrub, spinifex clumps and scattered weathered rocks.
-    const scrubMat=[mat('#6d794b'),mat('#879052'),mat('#4d694b')];
-    for(let i=0;i<150;i++){
-      const x=(Math.random()-.5)*90,z=(Math.random()-.5)*90;
-      if(Math.abs(x)<5&&z>-12&&z<8)continue;
-      const bush=new THREE.Group();bush.position.set(x,0,z);scene.add(bush);
-      for(let j=0;j<5;j++){
-        const blade=mesh(new THREE.ConeGeometry(.12+Math.random()*.13,.55+Math.random()*.65,5),scrubMat[j%3],bush,(Math.random()-.5)*.55,.25,(Math.random()-.5)*.55);
-        blade.rotation.z=(Math.random()-.5)*.8;
+      for(let c=0;c<5;c++){
+        const crown=mesh(new THREE.IcosahedronGeometry(.7+worldRandom()*.55,1),[leafA,leafB,leafC][c%3],tree,(worldRandom()-.5)*1.35,h+.25+(worldRandom()-.5)*.8,(worldRandom()-.5)*1.05);
+        crown.scale.set(.85+worldRandom()*.5,1.05+worldRandom()*.45,.8+worldRandom()*.45);
       }
     }
-    const rockMaterials=[mat('#80503b'),mat('#b87855'),mat('#6e493b')];
-    for(let i=0;i<58;i++){
-      const x=(Math.random()-.5)*92,z=(Math.random()-.5)*92;
+
+    // Spinifex, low saltbush, dry grass tufts and small flowering scrub.
+    const scrubMat=[mat('#6d794b'),mat('#879052'),mat('#4d694b'),mat('#a18a54')];
+    for(let i=0;i<245;i++){
+      const x=(worldRandom()-.5)*96,z=(worldRandom()-.5)*96;
       if(Math.abs(x)<5&&z>-12&&z<8)continue;
-      const rock=mesh(new THREE.DodecahedronGeometry(.7+Math.random()*1.8,1),rockMaterials[i%3],scene,x,.45+Math.random()*.5,z);
-      rock.scale.set(1.3,.75,.9);rock.rotation.set(Math.random(),Math.random(),Math.random());
+      const bush=new THREE.Group();bush.position.set(x,terrainHeightAt(x,z),z);bush.rotation.y=worldRandom()*Math.PI;scene.add(bush);
+      const blades=5+Math.floor(worldRandom()*5);
+      for(let j=0;j<blades;j++){
+        const angle=j/blades*Math.PI*2+worldRandom()*.5;
+        const length=.38+worldRandom()*.72;
+        const blade=mesh(new THREE.ConeGeometry(.07+worldRandom()*.09,length,5),scrubMat[j%4],bush,Math.cos(angle)*.2,length*.32,Math.sin(angle)*.2);
+        blade.rotation.z=Math.cos(angle)*.55;blade.rotation.x=Math.sin(angle)*.55;
+      }
+    }
+    // Dry fallen limbs add scale and detail near the ground.
+    for(let i=0;i<28;i++){
+      const x=(worldRandom()-.5)*84,z=(worldRandom()-.5)*84;
+      if(Math.abs(x)<5&&z>-12&&z<8)continue;
+      const limb=mesh(new THREE.CylinderGeometry(.035,.075,1.3+worldRandom()*1.8,6),barkLight,scene,x,terrainHeightAt(x,z)+.1,z);
+      limb.rotation.set((worldRandom()-.5)*.2,worldRandom()*Math.PI,Math.PI/2+(worldRandom()-.5)*.4);
+    }
+
+    // A shallow outback waterhole with a natural rocky bank and subtle reflective surface.
+    const waterX=-15,waterZ=-22,waterY=terrainHeightAt(waterX,waterZ);
+    const shore=mesh(new THREE.CircleGeometry(6.7,56),mat('#8c6548'),scene,waterX,waterY+.045,waterZ);shore.rotation.x=-Math.PI/2;
+    const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#548f91',roughness:.24,metalness:.08,transparent:true,opacity:.88,clearcoat:.7,clearcoatRoughness:.18});
+    const water=mesh(new THREE.CircleGeometry(5.65,64),waterMaterial,scene,waterX,waterY+.11,waterZ);water.rotation.x=-Math.PI/2;
+    for(let i=0;i<26;i++){
+      const angle=worldRandom()*Math.PI*2,radius=5.9+worldRandom()*1.4,size=.25+worldRandom()*.65;
+      const x=waterX+Math.cos(angle)*radius,z=waterZ+Math.sin(angle)*radius;
+      const stone=mesh(new THREE.DodecahedronGeometry(size,0),rockMaterials[i%rockMaterials.length],scene,x,terrainHeightAt(x,z)+size*.25,z);
+      stone.scale.set(1.3,.65,.9);
+    }
+    const reedMat=mat('#657d4b');
+    for(let i=0;i<18;i++){
+      const angle=worldRandom()*Math.PI*2,radius=5.7+worldRandom()*1.2,x=waterX+Math.cos(angle)*radius,z=waterZ+Math.sin(angle)*radius;
+      const reed=mesh(new THREE.ConeGeometry(.07,.65+worldRandom()*.5,5),reedMat,scene,x,terrainHeightAt(x,z)+.3,z);
+      reed.rotation.z=(worldRandom()-.5)*.35;
     }
 
     // Original Wattlekit creature: a detailed, friendly Australian bushland animal.
