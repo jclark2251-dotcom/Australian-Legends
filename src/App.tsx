@@ -111,7 +111,9 @@ export default function App() {
     sun.shadow.mapSize.set(1536,1536);
     sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;
     sun.shadow.bias=-0.00025;scene.add(sun);
-    const fill=new THREE.DirectionalLight(0xc4d9df,.75);fill.position.set(18,10,-20);scene.add(fill);
+    const fill=new THREE.DirectionalLight(0xc4d9df,.88);fill.position.set(18,10,-20);scene.add(fill);
+    const warmBounce=new THREE.DirectionalLight(0xd59b6d,.38);warmBounce.position.set(-8,5,-16);scene.add(warmBounce);
+    const skyBounce=new THREE.DirectionalLight(0xe0e9d9,.28);skyBounce.position.set(2,18,4);scene.add(skyBounce);
 
     // Procedural Red Centre landscape: seeded terrain, layered earth texture and natural elevation.
     const worldRandom=(()=>{let seed=91357;return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};})();
@@ -249,6 +251,10 @@ export default function App() {
       for(let c=0;c<5;c++){
         const crown=mesh(new THREE.IcosahedronGeometry(.7+worldRandom()*.55,1),[leafA,leafB,leafC][c%3],tree,(worldRandom()-.5)*1.35,h+.25+(worldRandom()-.5)*.8,(worldRandom()-.5)*1.05);
         crown.scale.set(.85+worldRandom()*.5,1.05+worldRandom()*.45,.8+worldRandom()*.45);
+        if(c===4&&worldRandom()>.45){
+          const outer=mesh(new THREE.IcosahedronGeometry(.48+worldRandom()*.22,1),worldRandom()>.5?leafD:leafE,tree,(worldRandom()-.5)*1.8,h+.05+(worldRandom()-.5)*.9,(worldRandom()-.5)*1.55);
+          outer.scale.set(1.25,.72,1.05);
+        }
       }
     }
 
@@ -266,6 +272,57 @@ export default function App() {
         blade.rotation.z=Math.cos(angle)*.55;blade.rotation.x=Math.sin(angle)*.55;
       }
     }
+    // A denser, more varied Red Centre understory. Instanced meshes keep the extra
+    // vegetation and ground scatter inexpensive enough for mobile GPUs.
+    const foliageRandom=worldRandom;
+    const grassGeometry=new THREE.ConeGeometry(.055,.62,5);
+    const grassMaterials=['#687747','#879052','#a18d59','#536b49'].map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:1}));
+    const grassInstances=grassMaterials.map(material=>{const batch=new THREE.InstancedMesh(grassGeometry,material,1500);batch.castShadow=false;batch.receiveShadow=false;scene.add(batch);return {batch,count:0};});
+    const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
+    const shrubMaterials=['#65764a','#7d8751','#89905a','#536b4b'].map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:.96,flatShading:true}));
+    const shrubInstances=shrubMaterials.map(material=>{const batch=new THREE.InstancedMesh(shrubGeometry,material,260);batch.castShadow=false;batch.receiveShadow=false;scene.add(batch);return {batch,count:0};});
+    const pebbleGeometry=new THREE.DodecahedronGeometry(1,0);
+    const pebbleMaterials=['#9c7253','#b28a65','#70513e'].map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:1,flatShading:true}));
+    const pebbleInstances=pebbleMaterials.map(material=>{const batch=new THREE.InstancedMesh(pebbleGeometry,material,220);batch.castShadow=false;batch.receiveShadow=false;scene.add(batch);return {batch,count:0};});
+    const flowerGeometry=new THREE.SphereGeometry(.075,7,5);
+    const flowerMaterial=new THREE.MeshStandardMaterial({color:'#e4bd55',roughness:.85,emissive:'#4b3510',emissiveIntensity:.12});
+    const flowerBatch=new THREE.InstancedMesh(flowerGeometry,flowerMaterial,180);
+    flowerBatch.castShadow=false;flowerBatch.receiveShadow=false;scene.add(flowerBatch);
+    const instanceDummy=new THREE.Object3D();
+    const addInstance=(batch:THREE.InstancedMesh,index:number,x:number,y:number,z:number,sx:number,sy:number,sz:number,rotation:number)=>{
+      instanceDummy.position.set(x,y,z);instanceDummy.rotation.set((foliageRandom()-.5)*.18,rotation,(foliageRandom()-.5)*.18);
+      instanceDummy.scale.set(sx,sy,sz);instanceDummy.updateMatrix();batch.setMatrixAt(index,instanceDummy.matrix);
+    };
+    // Fine spinifex blades break up the broad bare-earth areas without filling the scene.
+    for(let i=0;i<1450;i++){
+      const x=(foliageRandom()-.5)*106,z=(foliageRandom()-.5)*106;
+      if((Math.abs(x)<5&&z>-12&&z<8)||(x-waterX)**2+(z-waterZ)**2<42)continue;
+      const y=terrainHeightAt(x,z),batch=grassInstances[i%grassInstances.length],height=.45+foliageRandom()*.75;
+      addInstance(batch.batch,batch.count++,x,y+height*.3,z,.72+foliageRandom()*.65,height,.72+foliageRandom()*.65,foliageRandom()*Math.PI*2);
+    }
+    grassInstances.forEach(({batch,count})=>{batch.count=count;batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();});
+    // Low saltbush and mulga-like shrubs provide a layered mid-ground silhouette.
+    for(let i=0;i<720;i++){
+      const x=(foliageRandom()-.5)*104,z=(foliageRandom()-.5)*104;
+      if((Math.abs(x)<6&&z>-13&&z<10)||(x-waterX)**2+(z-waterZ)**2<52)continue;
+      const batch=shrubInstances[i%shrubInstances.length],size=.18+foliageRandom()*.36;
+      addInstance(batch.batch,batch.count++,x,terrainHeightAt(x,z)+size*.42,z,size*(1.1+foliageRandom()*.8),size*(.65+foliageRandom()*.55),size,foliageRandom()*Math.PI*2);
+    }
+    shrubInstances.forEach(({batch,count})=>{batch.count=count;batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();});
+    // Angular gravel and small ochre stones add scale cues along the track and open ground.
+    for(let i=0;i<600;i++){
+      const x=(foliageRandom()-.5)*108,z=(foliageRandom()-.5)*108;
+      const size=.035+foliageRandom()*.105,batch=pebbleInstances[i%pebbleInstances.length];
+      addInstance(batch.batch,batch.count++,x,terrainHeightAt(x,z)+size*.35,z,size*(1.1+foliageRandom()),size*.48,size*(.7+foliageRandom()*.6),foliageRandom()*Math.PI*2);
+    }
+    pebbleInstances.forEach(({batch,count})=>{batch.count=count;batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();});
+    // Small flowering accents are deliberately sparse, like seasonal desert blooms.
+    for(let i=0;i<150;i++){
+      const x=(foliageRandom()-.5)*92,z=(foliageRandom()-.5)*92,size=.65+foliageRandom()*.8;
+      if(Math.abs(x)<7&&z>-13&&z<11)continue;
+      addInstance(flowerBatch,i,x,terrainHeightAt(x,z)+size*.55,z,size,size*.55,size,foliageRandom()*Math.PI*2);
+    }
+    flowerBatch.instanceMatrix.needsUpdate=true;flowerBatch.computeBoundingSphere();
     // Dry fallen limbs add scale and detail near the ground.
     for(let i=0;i<28;i++){
       const x=(worldRandom()-.5)*84,z=(worldRandom()-.5)*84;
