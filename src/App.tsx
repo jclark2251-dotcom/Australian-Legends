@@ -59,7 +59,20 @@ export default function App() {
     for(const x of [-.3,.3]){const ear=new THREE.Mesh(earGeo,gold);ear.position.set(x,2,.48);ear.rotation.z=x<0?.25:-.25;creature.add(ear);}
     const eyeMat=new THREE.MeshStandardMaterial({color:'#29251e'});
     for(const x of [-.17,.17]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);eye.position.set(x,1.58,.89);creature.add(eye);}
-    creature.position.set(3,0,-5);scene.add(creature);creatureRef.current=creature;
+    // Keep the first encounter clearly in front of the player and easy to spot.
+    creature.scale.setScalar(1.35);
+    creature.position.set(0,0,-4.8);
+    const encounterRing=new THREE.Mesh(
+      new THREE.TorusGeometry(1.25,.055,8,40),
+      new THREE.MeshBasicMaterial({color:'#f6d477',transparent:true,opacity:.9})
+    );
+    encounterRing.rotation.x=-Math.PI/2;encounterRing.position.y=.08;creature.add(encounterRing);
+    const glow=new THREE.Mesh(
+      new THREE.SphereGeometry(.12,10,8),
+      new THREE.MeshBasicMaterial({color:'#fff0a6'})
+    );
+    glow.position.set(0,2.65,0);creature.add(glow);
+    scene.add(creature);creatureRef.current=creature;
 
     const player=new THREE.Group();
     const jacket=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.75,4,8),new THREE.MeshStandardMaterial({color:'#294d49'}));jacket.position.y=1;player.add(jacket);
@@ -82,7 +95,7 @@ export default function App() {
 
     const clock=new THREE.Clock();
     let proximityElapsed=0,wanderElapsed=0;
-    const wanderTarget=new THREE.Vector3(4.5,0,-6.5);
+    const wanderTarget=new THREE.Vector3(1.2,0,-6);
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
@@ -105,7 +118,7 @@ export default function App() {
       if(player.position.y===0)jumpVelocity=0;
       if(!caughtRef.current){
         wanderElapsed+=dt;
-        if(wanderElapsed>3.2){wanderElapsed=0;wanderTarget.set(3+(Math.random()-.5)*4,0,-5+(Math.random()-.5)*4);}
+        if(wanderElapsed>3.2){wanderElapsed=0;wanderTarget.set((Math.random()-.5)*3,0,-5.8+(Math.random()-.5)*2.4);}
         const wanderDirection=wanderTarget.clone().sub(creature.position);wanderDirection.y=0;
         if(wanderDirection.length()>.18){wanderDirection.normalize();creature.position.addScaledVector(wanderDirection,dt*.62);creature.rotation.y=Math.atan2(wanderDirection.x,wanderDirection.z);}
         creature.position.y=Math.sin(elapsed*2)*.08;
@@ -114,7 +127,7 @@ export default function App() {
       }
       const offset=new THREE.Vector3(Math.sin(cameraYaw)*9,5.7,Math.cos(cameraYaw)*9);
       camera.position.lerp(player.position.clone().add(offset),.12);
-      camera.lookAt(player.position.x,2.0+player.position.y,player.position.z-1);
+      camera.lookAt(player.position.x,2.0+player.position.y,player.position.z-3.2);
       renderer.render(scene,camera);
     };
     animate();
