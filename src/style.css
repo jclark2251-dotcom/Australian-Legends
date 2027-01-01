@@ -63,3 +63,50 @@
   .creature-tag{top:41%;left:50%;font-size:10px;padding:9px 13px}
   .quest-card{width:218px}
 }
+
+
+/* Control and camera pass */
+html,body,#root,.game-shell{overscroll-behavior:none}
+.scene,.scene canvas{touch-action:none;-webkit-tap-highlight-color:transparent}
+.mobile-controls{z-index:14;align-items:end;bottom:calc(164px + env(safe-area-inset-bottom));}
+.stick-base{
+  width:124px;height:124px;border:2px solid #f4e6c0a8;
+  background:radial-gradient(circle at 35% 28%,#40574bc9,#14251fbd 72%);
+  box-shadow:inset 0 0 0 8px #ffffff0a,0 12px 30px #0005;
+}
+.stick-knob{
+  width:52px;height:52px;
+  background:radial-gradient(circle at 35% 25%,#fff0c4,#d59a4e 68%,#a96d32);
+  border:2px solid #fff9;box-shadow:0 5px 15px #0006;
+  transition:background .12s ease;
+}
+.right-controls{gap:12px}
+.control-button{
+  width:70px;height:70px;border:1px solid #f3e5c0a0;
+  background:linear-gradient(145deg,#304b3cF2,#14251fee);
+  box-shadow:0 8px 22px #0005,inset 0 1px #ffffff20;
+}
+.control-button:active,.control-button.active{transform:scale(.96);background:#e9bd69;color:#263023}
+.action,.nav button,.control-button{ -webkit-tap-highlight-color:transparent}
+.camera-hint{top:auto;right:18px;bottom:calc(300px + env(safe-area-inset-bottom));}
+@media(max-width:600px){
+  .mobile-controls{bottom:calc(156px + env(safe-area-inset-bottom));padding-left:15px;padding-right:15px}
+  .stick-base{width:120px;height:120px}
+  .stick-knob{width:50px;height:50px}
+  .right-controls{gap:10px}
+  .control-button{width:66px;height:66px}
+  .camera-hint{top:174px;bottom:auto;left:auto;right:12px;font-size:7px}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .quest-card{top:68px;padding:10px 13px;width:205px}
+  .quest-card>span,.quest-card .progress{display:none}
+  .mobile-controls{bottom:calc(118px + env(safe-area-inset-bottom))}
+  .stick-base{width:94px;height:94px}
+  .stick-knob{width:42px;height:42px}
+  .control-button{width:54px;height:54px}
+  .bottom-hud{padding-bottom:calc(7px + env(safe-area-inset-bottom))}
+  .message{margin-bottom:6px;padding:7px 10px}
+  .action-row{margin-bottom:6px}
+  .action{padding:9px 10px}
+  .nav{padding:5px 3px}
+}
