@@ -18,6 +18,7 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
  const active=party[activeIndex]??party[0]??createPartyMember('Wattlekit');
  const playerSpecies=SPECIES_DATA[active.name]??SPECIES_DATA.Wattlekit;
  const enemySpecies=SPECIES_DATA[enemyName]??SPECIES_DATA.Dustimp;
+ const [enemyAbility]=useState(()=>{const abilities=enemySpecies.abilities;const available=abilities.length===3?abilities.slice(0,2):abilities;return available[Math.floor(Math.random()*available.length)];});
  useEffect(()=>{playerAttackDownRef.current=enemyAbility==='Intimidate';},[enemyAbility]);
  const moves=useMemo(()=>active.moves.map(name=>MOVE_DATA[name]).filter(Boolean),[active.moves]);
  const updateActive=(patch:Partial<PartyMember>)=>setParty(old=>old.map((member,index)=>index===activeIndex?{...member,...patch}:member));
