@@ -129,21 +129,21 @@ export default function App() {
     const earthCanvas=document.createElement('canvas');earthCanvas.width=512;earthCanvas.height=512;
     const earthContext=earthCanvas.getContext('2d');
     if(earthContext){
-      earthContext.fillStyle='#b36d4b';earthContext.fillRect(0,0,512,512);
+      earthContext.fillStyle='#eee5dc';earthContext.fillRect(0,0,512,512);
       for(let i=0;i<14500;i++){
         const shade=worldRandom(),size=.35+worldRandom()*2.1;
-        earthContext.fillStyle=shade>.52?'rgba(74,43,31,0.13)':'rgba(242,177,119,0.16)';
+        earthContext.fillStyle=shade>.52?'rgba(58,43,34,0.13)':'rgba(255,255,255,0.18)';
         earthContext.beginPath();earthContext.ellipse(worldRandom()*512,worldRandom()*512,size,size*.55,worldRandom()*Math.PI,0,Math.PI*2);earthContext.fill();
       }
       for(let i=0;i<90;i++){
-        earthContext.strokeStyle=i%2?'rgba(93,54,39,0.07)':'rgba(241,183,132,0.08)';
+        earthContext.strokeStyle=i%2?'rgba(74,57,45,0.07)':'rgba(255,255,255,0.1)';
         earthContext.lineWidth=.5+worldRandom()*1.2;earthContext.beginPath();
         const x=worldRandom()*512,y=worldRandom()*512;
         earthContext.moveTo(x,y);earthContext.quadraticCurveTo(x+(worldRandom()-.5)*90,y+(worldRandom()-.5)*35,x+(worldRandom()-.5)*150,y+(worldRandom()-.5)*55);earthContext.stroke();
       }
     }
     const earthTexture=new THREE.CanvasTexture(earthCanvas);
-    earthTexture.wrapS=earthTexture.wrapT=THREE.RepeatWrapping;earthTexture.repeat.set(22,22);
+    earthTexture.wrapS=earthTexture.wrapT=THREE.RepeatWrapping;earthTexture.repeat.set(22,22);earthTexture.colorSpace=THREE.SRGBColorSpace;
     earthTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     const ground=mesh(groundGeometry,new THREE.MeshStandardMaterial({map:earthTexture,vertexColors:true,roughness:1}),scene);
     ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
@@ -153,7 +153,7 @@ export default function App() {
       new THREE.Vector3(1,0,5),new THREE.Vector3(-2,0,-5),new THREE.Vector3(-5,0,-16),
       new THREE.Vector3(-1,0,-27),new THREE.Vector3(7,0,-38),new THREE.Vector3(11,0,-53)
     ]);
-    const trackVertices:number[]=[];const trackIndices:number[];const trackSegments=100;
+    const trackVertices:number[]=[];const trackIndices:number[]=[];const trackSegments=100;
     for(let i=0;i<=trackSegments;i++){
       const t=i/trackSegments,point=trackCurve.getPoint(t),tangent=trackCurve.getTangent(t);
       const side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
@@ -402,10 +402,11 @@ export default function App() {
         const angle=THREE.MathUtils.euclideanModulo(targetYaw-player.rotation.y+Math.PI,Math.PI*2)-Math.PI;
         player.rotation.y+=angle*Math.min(1,dt*13);
       }
-      if(controls.current.jump&&player.position.y<=.001)jumpVelocity=5.2;
+      const groundY=terrainHeightAt(player.position.x,player.position.z);
+      if(controls.current.jump&&player.position.y<=groundY+.025)jumpVelocity=5.2;
       controls.current.jump=false;
-      jumpVelocity-=13*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);
-      if(player.position.y===0)jumpVelocity=0;
+      jumpVelocity-=13*dt;player.position.y=Math.max(groundY,player.position.y+jumpVelocity*dt);
+      if(player.position.y<=groundY+.001)jumpVelocity=0;
       const moveAmount=THREE.MathUtils.clamp(velocity.length()/topSpeed,0,1);
       const moving=moveAmount>.035;
       const gaitRate=sprintingNow?13:8.5;
@@ -415,7 +416,7 @@ export default function App() {
       torso.scale.y=1+Math.sin(elapsed*2.2)*.012;
       headGroup.rotation.x=moving?Math.sin(elapsed*gaitRate*2)*.025:Math.sin(elapsed*1.1)*.025;
       headGroup.rotation.y=Math.sin(elapsed*.7)*.035;
-      wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}entity.group.position.y=Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.z=entity.group.position.z;}});
+      wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}});
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
       const horizontal=Math.cos(cameraPitch)*cameraDistance;
