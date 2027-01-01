@@ -398,6 +398,7 @@ export default function App() {
           </button>
           {party.length>1&&<button className="party-storage-action" onClick={()=>moveToStorage(index)}>SEND TO PASTURE</button>}
         </article>;})}</div>:<div className="collection-list">{collection.filter(member=>!party.some(active=>active.name===member.name)).map(member=><article className="collection-card stored" key={member.name}><div className="collection-select"><span className="collection-mon-icon">{pokemonArtwork(member.name)?<img src={pokemonArtwork(member.name)!} alt="" loading="lazy"/>:member.name.slice(0,1)}</span><span className="collection-details"><strong>{member.name}</strong><small>Lv. {member.level} · {SPECIES_DATA[member.name]?.types.join(' / ')??'Original'}</small><small>{member.hp}/{member.maxHp} HP · {member.ability}</small><small className="known-moves">{member.moves.join(' · ')}</small></span></div><button className="storage-action add" disabled={party.length>=6} onClick={()=>addFromStorage(member)}>{party.length>=6?'PARTY FULL':'ADD TO PARTY'}</button></article>)}
+        </div>}
       </div>:<div className="map-content"><strong>RED CENTRE</strong><p>Next regions: Tropical North · East Coast · Southern Coast</p></div>}
     </div>}
   </main>;
