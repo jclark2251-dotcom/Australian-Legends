@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
@@ -91,7 +97,7 @@ export default function App() {
     scene.fog=new THREE.FogExp2('#a9c5c3',0.0085);
     const camera=new THREE.PerspectiveCamera(52,host.clientWidth/host.clientHeight,.1,220);
     const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.35));
     renderer.setSize(host.clientWidth,host.clientHeight);
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -145,7 +151,14 @@ export default function App() {
     const earthTexture=new THREE.CanvasTexture(earthCanvas);
     earthTexture.wrapS=earthTexture.wrapT=THREE.RepeatWrapping;earthTexture.repeat.set(22,22);earthTexture.colorSpace=THREE.SRGBColorSpace;
     earthTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    const ground=mesh(groundGeometry,new THREE.MeshStandardMaterial({map:earthTexture,vertexColors:true,roughness:1}),scene);
+    const makeDataTexture=(size:number,paint:(x:number,y:number)=>[number,number,number])=>{const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const context=canvas.getContext('2d');if(!context)return new THREE.CanvasTexture(canvas);const image=context.createImageData(size,size);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const index=(y*size+x)*4,[r,g,b]=paint(x,y);image.data[index]=r;image.data[index+1]=g;image.data[index+2]=b;image.data[index+3]=255;}context.putImageData(image,0,0);const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(22,22);texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return texture;};
+    const relief=(x:number,y:number)=>smoothNoise(x*.11+5,y*.11-8)*.52+smoothNoise(x*.29-2,y*.29+4)*.22+smoothNoise(x*.67,y*.67)*.08;
+    const normalTexture=makeDataTexture(256,(x,y)=>{const left=relief(x-1,y),right=relief(x+1,y),up=relief(x,y-1),down=relief(x,y+1);const nx=(left-right)*2.7,ny=(up-down)*2.7,nz=1/Math.sqrt(nx*nx+ny*ny+1);return [Math.round((nx*nz*.5+.5)*255),Math.round((ny*nz*.5+.5)*255),Math.round((nz*.5+.5)*255)];});
+    const roughnessTexture=makeDataTexture(256,(x,y)=>{const value=THREE.MathUtils.clamp(218+smoothNoise(x*.09,y*.09)*24+smoothNoise(x*.31,y*.31)*13,165,255);return [value,value,value];});
+    const aoTexture=makeDataTexture(256,(x,y)=>{const groove=Math.max(0,Math.abs(smoothNoise(x*.075+3,y*.075-4))-.48);const value=Math.round(255-groove*95-Math.max(0,smoothNoise(x*.22,y*.22))*24);return [value,value,value];});
+    groundGeometry.setAttribute('uv2',groundGeometry.attributes.uv.clone());
+    const groundMaterial=new THREE.MeshStandardMaterial({map:earthTexture,normalMap:normalTexture,normalScale:new THREE.Vector2(.62,.62),roughnessMap:roughnessTexture,aoMap:aoTexture,aoMapIntensity:.62,vertexColors:true,roughness:.94});
+    const ground=mesh(groundGeometry,groundMaterial,scene);
     ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
 
     // A softly winding, compacted-earth track follows the terrain instead of floating above it.
@@ -192,7 +205,9 @@ export default function App() {
     }
 
     // Eucalypts have leaning trunks, visible branches and irregular, airy crowns.
-    const bark=mat('#68513e'),barkLight=mat('#92745a'),leafA=mat('#536f55'),leafB=mat('#78906a'),leafC=mat('#3f604d');
+    const bark=mat('#68513e'),barkLight=mat('#92745a');
+    const leafMaterial=(colour:string)=>new THREE.MeshPhysicalMaterial({color:colour,roughness:.88,sheen:.32,sheenColor:new THREE.Color('#a9c58b'),sheenRoughness:.78,side:THREE.DoubleSide});
+    const leafA=leafMaterial('#536f55'),leafB=leafMaterial('#78906a'),leafC=leafMaterial('#3f604d');
     for(let i=0;i<54;i++){
       const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
@@ -234,8 +249,10 @@ export default function App() {
     // A shallow outback waterhole with a natural rocky bank and subtle reflective surface.
     const waterX=-15,waterZ=-22,waterY=terrainHeightAt(waterX,waterZ);
     const shore=mesh(new THREE.CircleGeometry(6.7,56),mat('#8c6548'),scene,waterX,waterY+.045,waterZ);shore.rotation.x=-Math.PI/2;
-    const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#548f91',roughness:.24,metalness:.08,transparent:true,opacity:.88,clearcoat:.7,clearcoatRoughness:.18});
-    const water=mesh(new THREE.CircleGeometry(5.65,64),waterMaterial,scene,waterX,waterY+.11,waterZ);water.rotation.x=-Math.PI/2;
+    const waterGeometry=new THREE.CircleGeometry(5.65,64);
+    const water=new Reflector(waterGeometry,{clipBias:.003,textureWidth:512,textureHeight:512,color:0x8da9a3});water.position.set(waterX,waterY+.105,waterZ);water.rotation.x=-Math.PI/2;water.name='waterhole-planar-reflection';scene.add(water);
+    const waterOverlay=new THREE.Mesh(new THREE.CircleGeometry(5.61,64),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0},uTint:{value:new THREE.Color('#75aaa3')}},vertexShader:'varying vec2 vUv;varying vec3 vView;varying vec3 vNormal;void main(){vUv=uv;vec4 mv=modelViewMatrix*vec4(position,1.0);vView=-mv.xyz;vNormal=normalize(normalMatrix*normal);gl_Position=projectionMatrix*mv;}',fragmentShader:'uniform float uTime;uniform vec3 uTint;varying vec2 vUv;varying vec3 vView;varying vec3 vNormal;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}void main(){vec2 p=vUv*17.0+vec2(uTime*.035,-uTime*.022);float n=noise(p+noise(p*1.7));float caustic=pow(max(0.0,1.0-abs(n-.48)*5.0),5.0);float fresnel=pow(1.0-max(0.0,dot(normalize(vNormal),normalize(vView))),3.0);float alpha=.12+caustic*.22+fresnel*.32;gl_FragColor=vec4(uTint*(.78+caustic*.65)+vec3(.18,.23,.18)*fresnel,alpha);}'}));
+    const waterSheen=mesh(new THREE.CircleGeometry(5.61,64),waterOverlay.material,scene,waterX,waterY+.118,waterZ);waterSheen.rotation.x=-Math.PI/2;
     for(let i=0;i<26;i++){
       const angle=worldRandom()*Math.PI*2,radius=5.9+worldRandom()*1.4,size=.25+worldRandom()*.65;
       const x=waterX+Math.cos(angle)*radius,z=waterZ+Math.sin(angle)*radius;
@@ -372,11 +389,17 @@ export default function App() {
     renderer.domElement.addEventListener('pointercancel',pointerUp);
     renderer.domElement.addEventListener('lostpointercapture',pointerUp);
     renderer.domElement.addEventListener('wheel',wheelZoom,{passive:false});
+    const hazeUniforms={uTime:{value:0}};
+    const hazeMaterial=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:hazeUniforms,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform float uTime;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}void main(){vec2 p=vUv*vec2(5.0,2.0)+vec2(uTime*.012,0.0);float n=noise(p)+noise(p*2.1)*.28;float edge=smoothstep(0.0,.22,vUv.x)*smoothstep(0.0,.22,1.0-vUv.x)*smoothstep(0.0,.42,vUv.y)*smoothstep(0.0,.42,1.0-vUv.y);float alpha=smoothstep(.42,.82,n)*edge*.13;gl_FragColor=vec4(.78,.79,.72,alpha);}'});
+    for(const haze of [{x:-24,y:2.5,z:-42,w:34,h:12},{x:19,y:3.2,z:-52,w:38,h:14},{x:3,y:2.1,z:-34,w:24,h:9}]){const bank=new THREE.Mesh(new THREE.PlaneGeometry(haze.w,haze.h),hazeMaterial);bank.position.set(haze.x,haze.y,haze.z);bank.rotation.x=-.12;bank.renderOrder=2;scene.add(bank);}
+    const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+    const ssaoPass=new SSAOPass(scene,camera,host.clientWidth,host.clientHeight);ssaoPass.kernelRadius=8;ssaoPass.minDistance=.004;ssaoPass.maxDistance=.16;ssaoPass.enabled=host.clientWidth>760;composer.addPass(ssaoPass);
+    const bloomPass=new UnrealBloomPass(new THREE.Vector2(host.clientWidth,host.clientHeight),.2,.55,.84);composer.addPass(bloomPass);composer.addPass(new OutputPass());
     const clock=new THREE.Clock();
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
-      const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
+      const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;hazeUniforms.uTime.value=elapsed;(waterOverlay.material as THREE.ShaderMaterial).uniforms.uTime.value=elapsed;
       const keyboardX=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
       const keyboardY=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
       const inputX=keyboardX!==0?keyboardX:controls.current.x,inputY=keyboardY!==0?keyboardY:controls.current.y;
@@ -424,16 +447,16 @@ export default function App() {
       camera.position.lerp(player.position.clone().add(offset),1-Math.exp(-dt*7.5));
       const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.9,1.65+player.position.y,-Math.cos(cameraYaw)*1.9);
       camera.lookAt(player.position.clone().add(lookAhead));
-      renderer.render(scene,camera);
+      composer.render();
     };
     animate();
-    const resize=()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);};
+    const resize=()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);composer.setSize(host.clientWidth,host.clientHeight);ssaoPass.enabled=host.clientWidth>760;};
     window.addEventListener('resize',resize);
     return()=>{
       active=false;window.removeEventListener('resize',resize);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
       renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('pointermove',pointerMove);
       renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);renderer.domElement.removeEventListener('lostpointercapture',pointerUp);renderer.domElement.removeEventListener('wheel',wheelZoom);
-      wildRefs.current=[];renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
+      wildRefs.current=[];composer.dispose();renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
     };
   },[]);
 
