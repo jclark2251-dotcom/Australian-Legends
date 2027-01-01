@@ -50,7 +50,20 @@ export default function App() {
     const fill=new THREE.DirectionalLight(0xc4d9df,.75);fill.position.set(18,10,-20);scene.add(fill);
 
     // Layered red-earth terrain with natural colour variation.
-    const ground=mesh(new THREE.PlaneGeometry(220,220,1,1),mat('#a75f3c'),scene);
+    const groundGeometry=new THREE.PlaneGeometry(220,220,110,110);
+    const groundPositions=groundGeometry.attributes.position as THREE.BufferAttribute;
+    const groundColours:number[]=[];
+    for(let i=0;i<groundPositions.count;i++){
+      const x=groundPositions.getX(i),z=groundPositions.getY(i);
+      const broad=Math.sin(x*.075)*Math.cos(z*.061)*.13;
+      const fine=Math.sin(x*.31+z*.17)*Math.cos(z*.27)*.045;
+      groundPositions.setZ(i,broad+fine);
+      const shade=.84+(Math.sin(x*.12)*Math.cos(z*.09)+1)*.075+Math.sin(x*.7+z*.4)*.018;
+      groundColours.push(.65*shade,.34*shade,.22*shade);
+    }
+    groundGeometry.setAttribute('color',new THREE.Float32BufferAttribute(groundColours,3));
+    groundGeometry.computeVertexNormals();
+    const ground=mesh(groundGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),scene);
     ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
     const earthColours=['#bd7650','#8e4f37','#d18a5c','#9d593e','#c27a50'];
     for(let i=0;i<115;i++){
