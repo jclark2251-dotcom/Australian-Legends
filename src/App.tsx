@@ -237,7 +237,7 @@ export default function App() {
     // Eucalypts have leaning trunks, visible branches and irregular, airy crowns.
     const bark=mat('#68513e'),barkLight=mat('#92745a');
     const leafMaterial=(colour:string)=>new THREE.MeshPhysicalMaterial({color:colour,roughness:.88,sheen:.32,sheenColor:new THREE.Color('#a9c58b'),sheenRoughness:.78,side:THREE.DoubleSide});
-    const leafA=leafMaterial('#536f55'),leafB=leafMaterial('#78906a'),leafC=leafMaterial('#3f604d');
+    const leafA=leafMaterial('#536f55'),leafB=leafMaterial('#78906a'),leafC=leafMaterial('#3f604d'),leafD=leafMaterial('#8b966d'),leafE=leafMaterial('#657d61');
     for(let i=0;i<54;i++){
       const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
@@ -296,7 +296,7 @@ export default function App() {
     // Fine spinifex blades break up the broad bare-earth areas without filling the scene.
     for(let i=0;i<1450;i++){
       const x=(foliageRandom()-.5)*106,z=(foliageRandom()-.5)*106;
-      if((Math.abs(x)<5&&z>-12&&z<8)||(x-waterX)**2+(z-waterZ)**2<42)continue;
+      if((Math.abs(x)<5&&z>-12&&z<8)||(x+15)**2+(z+22)**2<42)continue;
       const y=terrainHeightAt(x,z),batch=grassInstances[i%grassInstances.length],height=.45+foliageRandom()*.75;
       addInstance(batch.batch,batch.count++,x,y+height*.3,z,.72+foliageRandom()*.65,height,.72+foliageRandom()*.65,foliageRandom()*Math.PI*2);
     }
