@@ -41,3 +41,25 @@
  .control-button{width:62px;height:62px}
 }
 @media(min-width:900px){.mobile-controls{bottom:190px}}
+
+
+/* Visual pass: clearer creature marker and richer expedition interface */
+.game-shell{background:#a9c5c3}
+.scene canvas{filter:saturate(1.08) contrast(1.025)}
+.creature-tag{
+  z-index:4;top:43%;left:50%;transform:translateX(-50%);
+  padding:10px 15px;border-radius:999px;
+  background:linear-gradient(135deg,#263d32ed,#17271feF);
+  border:1px solid #f6d88b99;box-shadow:0 5px 22px #1b211b55;
+  white-space:nowrap;font-size:11px;letter-spacing:1.25px;
+}
+.creature-tag .tag-dot{background:#f6d477;box-shadow:0 0 10px #f6d477}
+.quest-card{background:linear-gradient(145deg,#20372feF,#172820e8);border-color:#e8d4a044}
+.message{box-shadow:0 8px 24px #0003;backdrop-filter:blur(10px)}
+.action,.nav{box-shadow:0 8px 24px #0003}
+.action:disabled{opacity:.48}
+.panel{z-index:20;backdrop-filter:blur(16px)}
+@media(max-width:600px){
+  .creature-tag{top:41%;left:50%;font-size:10px;padding:9px 13px}
+  .quest-card{width:218px}
+}
