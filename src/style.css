@@ -162,3 +162,7 @@ html,body,#root,.game-shell{overscroll-behavior:none}
 .dex-entry.owned em{color:#e7bd69}
 .dex-team{font-size:10px!important;margin:10px 0 0!important;padding-top:9px;border-top:1px solid #ffffff20}
 @media(max-width:600px){.panel:has(.dex-list){top:76px;right:12px;max-height:calc(100dvh - 250px);padding:17px;width:min(360px,calc(100% - 24px))}.dex-entry{padding:8px 7px}.dex-entry-copy small{font-size:7px}}
+
+/* Rare and Alpha encounter feedback */
+.creature-tag.alpha-tag{background:linear-gradient(135deg,#642d24f2,#321d1af2);border-color:#ff9b67;box-shadow:0 0 22px #ff714d88,0 5px 22px #1b211b55}
+.creature-tag.alpha-tag .tag-dot{background:#ff835c;box-shadow:0 0 12px #ff835c}
