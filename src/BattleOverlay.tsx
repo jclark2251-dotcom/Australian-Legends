@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Shield, Swords, Wind, X, Zap } from 'lucide-react';
 import { MOVE_DATA, SPECIES_DATA, createPartyMember, evolveMember, getMovesForLevel, type PartyMember, type MoveData, typeMultiplier } from './data/pokemon';
 type Result='win'|'lost'|'run'|'capture';
-type Props={party:PartyMember[];activeIndex:number;enemyName:string;enemyLevel:number;enemyAlpha:boolean;enemyRarity:string;capsules:number;xpReward:number;onCapture:(enemyHp:number)=>boolean;onClose:(result:Result,party:PartyMember[],xp:number)=>void};
+type Props={party:PartyMember[];activeIndex:number;enemyName:string;enemyLevel:number;enemyAlpha:boolean;enemyRarity:string;capsules:number;xpReward:number;onCapture:(enemyHp:number)=>boolean;onClose:(result:Result,party:PartyMember[],xp:number,activeIndex:number)=>void};
 const icon=(type:string)=>type==='Fire'?<Zap size={17}/>:type==='Ground'?<Wind size={17}/>:type==='Status'?<Shield size={17}/>:<Swords size={17}/>;
 export default function BattleOverlay({party:initialParty,activeIndex:initialIndex,enemyName,enemyLevel,enemyAlpha,enemyRarity,capsules,xpReward,onCapture,onClose}:Props){
  const [party,setParty]=useState<PartyMember[]>(initialParty);
@@ -51,7 +51,7 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
  const capture=()=>{if(finished||enemyHp<=0||enemyHp>35||capsules<=0)return;if(onCapture(enemyHp)){setFinished('capture');setMessage(enemyName+' was caught!');}else setMessage(enemyName+' broke free! It is still weakened.');};
  const dodge=()=>{if(finished)return;dodgeRef.current=true;setDodging(true);setMessage('Dodge ready. Time it before '+enemyName+' attacks.');window.setTimeout(()=>{if(dodgeRef.current){dodgeRef.current=false;setDodging(false);}},1250);};
  const switchPartner=(i:number)=>{if(i===activeIndex||finished||party[i].hp<=0)return;setActiveIndex(i);attackDownRef.current=party[i].ability==='Intimidate';setMessage('Go, '+party[i].name+'! '+(party[i].ability==='Intimidate'?'Intimidate lowered the opponent’s Attack.':'Your partner switched in.'));};
- const close=(result:Result)=>{const xp=result==='win'?xpReward:result==='capture'?Math.round(xpReward*.6):0;const next=party.map((member,index)=>{if(index!==activeIndex||xp===0)return member;const total=member.xp+xp;const levelUps=Math.floor(total/100);const level=member.level+levelUps;const updated={...member,level,xp:total%100,maxHp:member.maxHp+levelUps*5,hp:Math.min(member.maxHp+levelUps*5,member.hp+levelUps*5)};return evolveMember(updated);});onClose(result,next,xp);};
+ const close=(result:Result)=>{const xp=result==='win'?xpReward:result==='capture'?Math.round(xpReward*.6):0;const next=party.map((member,index)=>{if(index!==activeIndex||xp===0)return member;const total=member.xp+xp;const levelUps=Math.floor(total/100);const level=member.level+levelUps;const updated={...member,level,xp:total%100,maxHp:member.maxHp+levelUps*5,hp:Math.min(member.maxHp+levelUps*5,member.hp+levelUps*5)};return evolveMember(updated);});onClose(result,next,xp,activeIndex);};
  const canRun=enemyAbility!=='Arena Trap';
  return <div className="battle-screen"><div className="battle-arena">
   <div className="battle-topline"><span>{enemyAlpha?'ALPHA ENCOUNTER':'WILD ENCOUNTER'} · {enemyRarity.toUpperCase()} · RED CENTRE</span><button onClick={()=>canRun?close('run'):setMessage('Arena Trap prevents escape!')} aria-label="Leave battle"><X size={20}/></button></div>
