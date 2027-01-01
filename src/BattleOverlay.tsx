@@ -26,7 +26,7 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
   tickRef.current+=.1;const next=4.2-(tickRef.current%4.2);setClock(next);setWarning(next<=1.25);
   if(next<=.12){
    const enemyMoves=enemySpecies.moves.filter(move=>move.power>0);const enemyMove=enemyMoves[Math.floor(Math.random()*enemyMoves.length)]??MOVE_DATA.Tackle;
-   let damage=enemyMove.power?Math.max(3,Math.round((enemyMove.power/4+enemyLevel*1.25)*(enemyAlpha?1.35:1))):7;let absorbHeal=0;if(active.ability==='Levitate'&&enemyMove.type==='Ground')damage=0;
+   const incomingStab=enemySpecies.types.includes(enemyMove.type)?1.5:1;const incomingEffect=typeMultiplier(enemyMove.type,playerSpecies.types);let damage=enemyMove.power?Math.max(3,Math.round((enemyMove.power/4+enemyLevel*1.25)*incomingStab*incomingEffect*(enemyAlpha?1.35:1))):7;let absorbHeal=0;if((active.ability==='Levitate'&&enemyMove.type==='Ground')||incomingEffect===0)damage=0;
    if(attackDownRef.current)damage=Math.round(damage*.8);if(enemyAccuracyDownRef.current&&Math.random()<.25)damage=0;
    if(dodgeRef.current){damage=0;dodgeRef.current=false;setDodging(false);setMessage('Perfect dodge! '+enemyMove.name+' missed.');}
    else if(guardRef.current){damage=Math.ceil(damage*.35);guardRef.current=false;setMessage('Your guard reduced the incoming damage.');}
