@@ -170,14 +170,31 @@ export default function App() {
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-    let cameraYaw=0,jumpVelocity=0,elapsed=0,active=true,dragX:number|null=null,proximityElapsed=0,wanderElapsed=0;
-    const pointerDown=(e:PointerEvent)=>{dragX=e.clientX;};
-    const pointerMove=(e:PointerEvent)=>{if(dragX!==null){cameraYaw-=(e.clientX-dragX)*.006;dragX=e.clientX;}};
-    const pointerUp=()=>{dragX=null;};
+    let cameraYaw=0,cameraPitch=.58,jumpVelocity=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0;
+    const velocity=new THREE.Vector3();
+    const pointerDown=(e:PointerEvent)=>{
+      // Capture the touch so camera movement continues even if the finger leaves the canvas.
+      if(e.pointerType==='mouse'&&e.button!==0)return;
+      dragPointer=e.pointerId;dragX=e.clientX;dragY=e.clientY;
+      try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}
+    };
+    const pointerMove=(e:PointerEvent)=>{
+      if(dragPointer!==e.pointerId||dragX===null||dragY===null)return;
+      const dx=e.clientX-dragX,dy=e.clientY-dragY;
+      cameraYaw-=dx*.0052;
+      cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0032,.28,.92);
+      dragX=e.clientX;dragY=e.clientY;
+    };
+    const pointerUp=(e:PointerEvent)=>{
+      if(dragPointer!==e.pointerId)return;
+      dragPointer=null;dragX=null;dragY=null;
+      try{if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);}catch{}
+    };
     renderer.domElement.addEventListener('pointerdown',pointerDown);
     renderer.domElement.addEventListener('pointermove',pointerMove);
     renderer.domElement.addEventListener('pointerup',pointerUp);
     renderer.domElement.addEventListener('pointercancel',pointerUp);
+    renderer.domElement.addEventListener('lostpointercapture',pointerUp);
     const clock=new THREE.Clock();
     const wanderTarget=new THREE.Vector3(1.1,0,-5.7);
     const animate=()=>{
@@ -186,24 +203,37 @@ export default function App() {
       const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
       const keyboardX=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
       const keyboardY=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
-      const inputX=keyboardX||controls.current.x,inputY=keyboardY||controls.current.y;
+      const inputX=keyboardX!==0?keyboardX:controls.current.x,inputY=keyboardY!==0?keyboardY:controls.current.y;
       const length=Math.hypot(inputX,inputY),normal=length>1?1/length:1;
-      const speed=(controls.current.sprint||keys.has('shift')?7.2:4.5)*dt;
       const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw));
       const right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
-      player.position.addScaledVector(forward,inputY*normal*speed);
-      player.position.addScaledVector(right,inputX*normal*speed);
+      const desired=new THREE.Vector3().addScaledVector(forward,inputY*normal).addScaledVector(right,inputX*normal);
+      const sprintingNow=controls.current.sprint||keys.has('shift');
+      const topSpeed=sprintingNow?8.2:5.1;
+      desired.multiplyScalar(length>.1?topSpeed*Math.min(1,length):0);
+      // Acceleration and braking avoid the abrupt, slippery movement of the prototype.
+      velocity.lerp(desired,1-Math.exp(-dt*(length>.1?11:15)));
+      player.position.addScaledVector(velocity,dt);
       player.position.x=THREE.MathUtils.clamp(player.position.x,-28,28);
       player.position.z=THREE.MathUtils.clamp(player.position.z,-48,22);
-      if(length>.08)player.rotation.y=Math.atan2(inputX,-inputY)+cameraYaw;
+      if(velocity.length()>.18){
+        const targetYaw=Math.atan2(velocity.x,velocity.z);
+        const angle=THREE.MathUtils.euclideanModulo(targetYaw-player.rotation.y+Math.PI,Math.PI*2)-Math.PI;
+        player.rotation.y+=angle*Math.min(1,dt*13);
+      }
       if(controls.current.jump&&player.position.y<=.001)jumpVelocity=5.2;
       controls.current.jump=false;
       jumpVelocity-=13*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);
       if(player.position.y===0)jumpVelocity=0;
-      const moving=length>.08;
-      const swing=moving?Math.sin(elapsed*(controls.current.sprint||keys.has('shift')?12:8))*.48:0;
+      const moveAmount=THREE.MathUtils.clamp(velocity.length()/topSpeed,0,1);
+      const moving=moveAmount>.035;
+      const gaitRate=sprintingNow?13:8.5;
+      const swing=moving?Math.sin(elapsed*gaitRate)*.55*moveAmount:Math.sin(elapsed*1.7)*.025;
       (player.userData.legs as THREE.Group[]).forEach((leg,i)=>leg.rotation.x=swing*(i%2===0?1:-1));
       (player.userData.arms as THREE.Group[]).forEach((arm,i)=>arm.rotation.x=-swing*(i%2===0?1:-1));
+      torso.scale.y=1+Math.sin(elapsed*2.2)*.012;
+      headGroup.rotation.x=moving?Math.sin(elapsed*gaitRate*2)*.025:Math.sin(elapsed*1.1)*.025;
+      headGroup.rotation.y=Math.sin(elapsed*.7)*.035;
       if(!caughtRef.current){
         wanderElapsed+=dt;
         if(wanderElapsed>4){wanderElapsed=0;wanderTarget.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}
@@ -218,9 +248,11 @@ export default function App() {
         if(proximityElapsed>.2){proximityElapsed=0;setNearby(player.position.distanceTo(creature.position)<4.8);}
       }
       // Camera is deliberately aimed at the first creature on the opening view.
-      const offset=new THREE.Vector3(Math.sin(cameraYaw)*8.2,4.7,Math.cos(cameraYaw)*8.2);
-      camera.position.lerp(player.position.clone().add(offset),.13);
-      camera.lookAt(player.position.x,1.75+player.position.y,player.position.z-3.8);
+      const horizontal=Math.cos(cameraPitch)*8.4;
+      const offset=new THREE.Vector3(-Math.sin(cameraYaw)*horizontal,Math.sin(cameraPitch)*8.4,Math.cos(cameraYaw)*horizontal);
+      camera.position.lerp(player.position.clone().add(offset),1-Math.exp(-dt*7.5));
+      const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.9,1.65+player.position.y,-Math.cos(cameraYaw)*1.9);
+      camera.lookAt(player.position.clone().add(lookAhead));
       renderer.render(scene,camera);
     };
     animate();
@@ -229,7 +261,7 @@ export default function App() {
     return()=>{
       active=false;window.removeEventListener('resize',resize);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
       renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('pointermove',pointerMove);
-      renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);
+      renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);renderer.domElement.removeEventListener('lostpointercapture',pointerUp);
       creatureRef.current=null;renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
     };
   },[]);
