@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Shield, Swords, Wind, X, Zap } from 'lucide-react';
-import { MOVE_DATA, SPECIES_DATA, createPartyMember, evolveMember, type PartyMember, type MoveData, type PokemonType, type PartyMember as Member, typeMultiplier } from './data/pokemon';
+import { MOVE_DATA, SPECIES_DATA, createPartyMember, evolveMember, type PartyMember, type MoveData, type PartyMember as Member, typeMultiplier } from './data/pokemon';
 type Result='win'|'lost'|'run'|'capture';
 type Props={party:PartyMember[];activeIndex:number;enemyName:string;enemyLevel:number;enemyAlpha:boolean;enemyRarity:string;capsules:number;xpReward:number;onCapture:(enemyHp:number)=>boolean;onClose:(result:Result,party:PartyMember[],xp:number)=>void};
 const icon=(type:string)=>type==='Fire'?<Zap size={17}/>:type==='Ground'?<Wind size={17}/>:type==='Status'?<Shield size={17}/>:<Swords size={17}/>;
@@ -24,23 +24,23 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
   setCooldowns(old=>Object.fromEntries(Object.entries(old).map(([name,value])=>[name,Math.max(0,value-.1)])));
   tickRef.current+=.1;const next=4.2-(tickRef.current%4.2);setClock(next);setWarning(next<=1.25);
   if(next<=.12){
-   const enemyMove=enemySpecies.moves[Math.floor(Math.random()*enemySpecies.moves.length)]??MOVE_DATA.Tackle;
+   const enemyMoves=enemySpecies.moves.filter(move=>move.power>0);const enemyMove=enemyMoves[Math.floor(Math.random()*enemyMoves.length)]??MOVE_DATA.Tackle;
    let damage=enemyMove.power?Math.max(3,Math.round((enemyMove.power/4+enemyLevel*1.25)*(enemyAlpha?1.35:1))):7;
-   if(attackDownRef.current)damage=Math.round(damage*.8);
+   if(attackDownRef.current)damage=Math.round(damage*.8);if(enemyAccuracyDownRef.current&&Math.random()<.25)damage=0;
    if(dodgeRef.current){damage=0;dodgeRef.current=false;setDodging(false);setMessage('Perfect dodge! '+enemyMove.name+' missed.');}
    else if(guardRef.current){damage=Math.ceil(damage*.35);guardRef.current=false;setMessage('Your guard reduced the incoming damage.');}
-   else if(active.ability==='Sand Veil'&&Math.random()<.15){damage=0;setMessage('Sand Veil helped '+active.name+' evade the attack!');}
+   else if(damage===0&&enemyAccuracyDownRef.current)setMessage(enemyName+' missed after its accuracy was reduced.');
    else if(active.ability==='Water Absorb'&&enemyMove.type==='Water'){damage=0;updateActive({hp:Math.min(active.maxHp,active.hp+Math.round(active.maxHp*.25))});setMessage('Water Absorb restored '+active.name+'’s HP!');}
    else setMessage(enemyName+' used '+enemyMove.name+'.');
    const nextHp=Math.max(0,active.hp-damage);updateActive({hp:nextHp});
    if(nextHp<=0){const remaining=party.filter((member,index)=>index!==activeIndex&&member.hp>0);if(remaining.length){const nextIndex=party.findIndex((member,index)=>index!==activeIndex&&member.hp>0);setActiveIndex(nextIndex);setMessage(active.name+' is unable to battle. Go, '+party[nextIndex].name+'!');}else setFinished('lost');}
   }
  },100);return()=>window.clearInterval(timer);},[finished,active,activeIndex,enemySpecies,enemyLevel,enemyAlpha,enemyName,party]);
- const useMove=(move:MoveData)=>{if(finished||(cooldowns[move.name]??0)>0)return;setCooldowns(old=>({...old,[move.name]:move.cooldown}));if(move.category==='Status'){guardRef.current=true;if(move.name==='Leer')attackDownRef.current=true;setMessage(active.name+' used '+move.name+'!');return;}
+ const useMove=(move:MoveData)=>{if(finished||(cooldowns[move.name]??0)>0)return;setCooldowns(old=>({...old,[move.name]:move.cooldown}));if(move.category==='Status'){if(move.name==='Dust Veil')guardRef.current=true;else if(move.name==='Leer')enemyDefenseDownRef.current=true;else if(move.name==='Sand Attack')enemyAccuracyDownRef.current=true;setMessage(active.name+' used '+move.name+'! '+(move.name==='Leer'?'The target’s Defence fell.':move.name==='Sand Attack'?'The target’s accuracy fell.':'The next hit will be reduced.'));return;}
   const stab=playerSpecies.types.includes(move.type)?1.5:1;
-  const effectiveness=typeMultiplier(move.type,enemySpecies.types);
-  const abilityBoost=active.ability==='Sheer Force'?1.3:1;
-  const raw=Math.round(move.power*.36*(1+(active.level-3)*.035)*stab*abilityBoost*(active.ability==='Moxie'?1.12:1));
+  let effectiveness=typeMultiplier(move.type,enemySpecies.types);if(active.ability==='Scrappy'&&(move.type==='Normal'||move.type==='Fighting')&&enemySpecies.types.includes('Ghost'))effectiveness=1;
+  const abilityBoost=1;
+  const raw=Math.round(move.power*.36*(1+(active.level-3)*.035)*stab*abilityBoost*(playerAttackDownRef.current&&active.ability!=='Hyper Cutter'?.8:1)*(enemyDefenseDownRef.current?1.25:1));
   const damage=Math.max(effectiveness===0?0:1,Math.round(raw/(enemyAlpha?1.25:1)));
   enemyRef.current=Math.max(0,enemyRef.current-damage);setEnemyHp(enemyRef.current);
   setMessage(active.name+' used '+move.name+'! '+(effectiveness===0?'It had no effect.':effectiveness>1?'It was super effective! ':effectiveness<1?'It was not very effective. ':'')+(damage?' '+damage+' damage.':''));
@@ -50,7 +50,7 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
  const dodge=()=>{if(finished)return;dodgeRef.current=true;setDodging(true);setMessage('Dodge ready. Time it before '+enemyName+' attacks.');window.setTimeout(()=>{if(dodgeRef.current){dodgeRef.current=false;setDodging(false);}},1250);};
  const switchPartner=(i:number)=>{if(i===activeIndex||finished||party[i].hp<=0)return;setActiveIndex(i);if(party[i].ability==='Intimidate')attackDownRef.current=true;setMessage('Go, '+party[i].name+'! '+(party[i].ability==='Intimidate'?'Intimidate lowered the opponent’s Attack.':'Your partner switched in.'));};
  const close=(result:Result)=>{const xp=result==='win'?xpReward:result==='capture'?Math.round(xpReward*.6):0;const next=party.map((member,index)=>{if(index!==activeIndex||xp===0)return member;const total=member.xp+xp;const levelUps=Math.floor(total/100);const level=member.level+levelUps;const updated={...member,level,xp:total%100,maxHp:member.maxHp+levelUps*5,hp:Math.min(member.maxHp+levelUps*5,member.hp+levelUps*5)};return evolveMember(updated);});onClose(result,next,xp);};
- const canRun=active.ability!=='Arena Trap';
+ const canRun=enemySpecies.abilities[0]!=='Arena Trap';
  return <div className="battle-screen"><div className="battle-arena">
   <div className="battle-topline"><span>{enemyAlpha?'ALPHA ENCOUNTER':'WILD ENCOUNTER'} · {enemyRarity.toUpperCase()} · RED CENTRE</span><button onClick={()=>canRun?close('run'):setMessage('Arena Trap prevents escape!')} aria-label="Leave battle"><X size={20}/></button></div>
   <div className="battle-creatures"><div className="battle-monster enemy"><div className="battle-aura enemy-aura"/><div className="monster-shape dustimp"><i/><b/><em/></div><strong>{enemyName.toUpperCase()}</strong><small>{enemyAlpha?'ALPHA · ':''}Lv. {enemyLevel} · {enemySpecies.types.join('/')}</small><small>Ability: {enemySpecies.abilities[0]}</small><div className="battle-hp"><i style={{width:enemyHp+'%'}}/></div><small>{enemyHp} / 100 HP</small></div><div className="battle-vs">VS</div><div className="battle-monster ally"><div className="battle-aura ally-aura"/><div className="monster-shape wattle"><i/><b/><em/></div><strong>{active.name.toUpperCase()}</strong><small>Lv. {active.level} · {playerSpecies.types.join('/')}</small><small>Ability: {active.ability}</small><div className="battle-hp"><i style={{width:(active.hp/active.maxHp*100)+'%'}}/></div><small>{active.hp} / {active.maxHp} HP</small></div></div>
