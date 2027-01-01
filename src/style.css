@@ -110,3 +110,17 @@ html,body,#root,.game-shell{overscroll-behavior:none}
   .action{padding:9px 10px}
   .nav{padding:5px 3px}
 }
+
+/* Explorer status HUD: health, stamina and six party slots */
+.status-hud{position:absolute;z-index:3;right:18px;top:102px;width:210px;padding:11px 12px;background:#172a25d9;border:1px solid #ffffff2b;border-radius:12px;backdrop-filter:blur(10px);box-shadow:0 8px 24px #0003}
+.status-line{display:grid;grid-template-columns:54px 18px 1fr 24px;align-items:center;gap:5px;margin:4px 0;font:700 8px 'Space Grotesk';letter-spacing:.5px}
+.status-line span{color:#dce4d8}.status-line b{font-size:8px;color:#f2d38c}.status-line strong{text-align:right;font-size:8px}
+.meter{height:6px;border-radius:8px;background:#ffffff28;overflow:hidden}.meter i{display:block;width:100%;height:100%;border-radius:8px}
+.meter.hp i{background:linear-gradient(90deg,#d65d4f,#e99a70)}.meter.stamina i{background:linear-gradient(90deg,#c5a54d,#e8d17b);transition:width .12s linear}
+.team-status{display:flex;align-items:center;gap:5px;margin-top:9px;padding-top:8px;border-top:1px solid #ffffff20}
+.team-status>span{font:700 8px 'Space Grotesk';letter-spacing:.7px;color:#dce4d8;margin-right:4px}
+.team-status i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid #ffffff45;background:#ffffff12;color:#ffffff75;font-style:normal;font-size:9px}
+.team-status i.filled{background:#d6a85b;color:#263023;border-color:#f5dc9c}
+.team-status small{margin-left:auto;color:#e6d4a8;font-size:8px}
+@media(max-width:600px){.status-hud{top:auto;bottom:calc(285px + env(safe-area-inset-bottom));right:12px;width:174px;padding:8px 9px}.status-line{grid-template-columns:48px 16px 1fr 22px;font-size:7px}.team-status{margin-top:6px;padding-top:6px}.team-status i{width:17px;height:17px}}
+@media(orientation:landscape) and (max-height:520px){.status-hud{top:68px;right:12px;width:168px}.status-line{margin:2px 0}.team-status{margin-top:4px;padding-top:4px}}
