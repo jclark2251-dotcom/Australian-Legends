@@ -304,7 +304,7 @@ export default function App() {
     // Low saltbush and mulga-like shrubs provide a layered mid-ground silhouette.
     for(let i=0;i<720;i++){
       const x=(foliageRandom()-.5)*104,z=(foliageRandom()-.5)*104;
-      if((Math.abs(x)<6&&z>-13&&z<10)||(x-waterX)**2+(z-waterZ)**2<52)continue;
+      if((Math.abs(x)<6&&z>-13&&z<10)||(x+15)**2+(z+22)**2<52)continue;
       const batch=shrubInstances[i%shrubInstances.length],size=.18+foliageRandom()*.36;
       addInstance(batch.batch,batch.count++,x,terrainHeightAt(x,z)+size*.42,z,size*(1.1+foliageRandom()*.8),size*(.65+foliageRandom()*.55),size,foliageRandom()*Math.PI*2);
     }
