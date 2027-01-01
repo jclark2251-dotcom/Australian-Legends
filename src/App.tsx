@@ -21,7 +21,7 @@ export default function App() {
   const [nearbySpecies,setNearbySpecies] = useState('');
   const [battleTarget,setBattleTarget] = useState('');
   const [capsules,setCapsules] = useState(5);
-  const wildRefs = useRef<Array<{name:string;group:THREE.Group;marker:THREE.Mesh}>>([]);
+  const wildRefs = useRef<Array<{name:string;group:THREE.Group;marker:THREE.Mesh;beacon?:THREE.Mesh;beaconTop?:THREE.Mesh}>>([]);
   const caughtRef = useRef(team.includes('Wattlekit'));
   const [stick,setStick] = useState({x:0,y:0});
   const [sprinting,setSprinting] = useState(false);
@@ -35,7 +35,7 @@ export default function App() {
   const staminaUiClock = useRef(0);
 
   useEffect(()=>{
-    wildRefs.current.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;if(entity.name==='Wattlekit')caughtRef.current=owned;});
+    wildRefs.current.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;if(entity.beacon)entity.beacon.visible=!owned;if(entity.beaconTop)entity.beaconTop.visible=!owned;if(entity.name==='Wattlekit')caughtRef.current=owned;});
   },[team]);
 
   useEffect(()=>{
@@ -174,7 +174,7 @@ export default function App() {
     const wildEntities:Array<{name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number}>=[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0}];
     const variants=[{name:'Sandile',colour:'#b18a48',x:-8,z:-10,speed:.42},{name:'Trapinch',colour:'#c56e3e',x:8,z:-13,speed:.28},{name:'Cacnea',colour:'#71934f',x:-11,z:5,speed:.24},{name:'Kangaskhan',colour:'#8d9b9a',x:11,z:1,speed:.34}];
     variants.forEach((variant,index)=>{const group=creature.clone(true);group.position.set(variant.x,0,variant.z);group.scale.setScalar(index===3?1.34:index===1?.82:1.02);group.traverse(object=>{if(object instanceof THREE.Mesh){const source=object.material;const materials=Array.isArray(source)?source.map(material=>material.clone()):source.clone();object.material=materials;if(Array.isArray(materials))materials.forEach(material=>{if('color' in material)(material as THREE.MeshStandardMaterial).color.set(variant.colour);});else if('color' in materials)(materials as THREE.MeshStandardMaterial).color.set(variant.colour);}});scene.add(group);const marker=mesh(new THREE.TorusGeometry(index===3?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:index===2?'#a7d58a':'#ffe29a'}),scene,variant.x,.08,variant.z);marker.rotation.x=-Math.PI/2;wildEntities.push({name:variant.name,group,marker,target:new THREE.Vector3(variant.x+(Math.random()-.5)*2,0,variant.z+(Math.random()-.5)*2),speed:variant.speed,phase:index*.9});});
-    wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker}));wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});caughtRef.current=team.includes('Wattlekit');
+    wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});caughtRef.current=team.includes('Wattlekit');
 
     // Explorer character with layered clothing, face, hat, gloves, boots and field backpack.
     const player=new THREE.Group();
@@ -300,7 +300,7 @@ export default function App() {
       torso.scale.y=1+Math.sin(elapsed*2.2)*.012;
       headGroup.rotation.x=moving?Math.sin(elapsed*gaitRate*2)*.025:Math.sin(elapsed*1.1)*.025;
       headGroup.rotation.y=Math.sin(elapsed*.7)*.035;
-      wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.035)entity.target.set(entity.group.position.x+(Math.random()-.5)*5,0,entity.group.position.z+(Math.random()-.5)*5);const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}entity.group.position.y=Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.z=entity.group.position.z;}});
+      wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}entity.group.position.y=Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.z=entity.group.position.z;}});
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
       const horizontal=Math.cos(cameraPitch)*cameraDistance;
