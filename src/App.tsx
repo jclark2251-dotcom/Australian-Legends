@@ -26,12 +26,19 @@ export default function App() {
   const [sprinting,setSprinting] = useState(false);
   const [stamina,setStamina] = useState(100);
   const [battleOpen,setBattleOpen] = useState(false);
-  const [experience,setExperience] = useState(0);
-  const [partnerLevel,setPartnerLevel] = useState(3);
-  const [partnerHp,setPartnerHp] = useState(100);
-  const [healingHerbs,setHealingHerbs] = useState(2);
+  const [experience,setExperience] = useState(()=>Number(window.localStorage.getItem('al-experience')||0));
+  const [partnerLevel,setPartnerLevel] = useState(()=>Number(window.localStorage.getItem('al-partner-level')||3));
+  const [partnerHp,setPartnerHp] = useState(()=>Number(window.localStorage.getItem('al-partner-hp')||100));
+  const [healingHerbs,setHealingHerbs] = useState(()=>Number(window.localStorage.getItem('al-healing-herbs')||2));
   const staminaRef = useRef(100);
   const staminaUiClock = useRef(0);
+
+  useEffect(()=>{
+    window.localStorage.setItem('al-experience',String(experience));
+    window.localStorage.setItem('al-partner-level',String(partnerLevel));
+    window.localStorage.setItem('al-partner-hp',String(partnerHp));
+    window.localStorage.setItem('al-healing-herbs',String(healingHerbs));
+  },[experience,partnerLevel,partnerHp,healingHerbs]);
 
   useEffect(()=>{
     if(!mount.current)return;
@@ -345,14 +352,14 @@ export default function App() {
     <div className="scene" ref={mount}/>
     <header className="topbar"><div className="brand"><span className="brand-mark">✦</span><div><strong>AUSTRALIAN LEGENDS</strong><small>FIELD EXPEDITION 01</small></div></div><div className="region"><span className="live-dot"/> RED CENTRE <span>☀ 26°</span></div></header>
     <section className="quest-card"><small>FIELD RESEARCH</small><strong>Discover the Red Centre</strong><span>Explore the outback and meet its wild inhabitants.</span><div className="progress"><i/></div><small>{caught?'02':'01'} / 05 DISCOVERIES</small></section>
-    <section className="status-hud"><div className="status-line"><span>EXPLORER</span><b>HP</b><div className="meter hp"><i/></div><strong>{partnerHp}</strong></div><div className="status-line"><span>STAMINA</span><b>SP</b><div className="meter stamina"><i style={{width:stamina+'%'}}/></div><strong>{stamina}</strong></div><div className="team-status"><span>PARTY</span>{Array.from({length:6},(_,i)=><i key={i} className={i<team.length?'filled':''}>{i<team.length?'W':'+'}</i>)}<small>{team.length}/6</small><span className="level-chip">LV {partnerLevel} · {experience}/100 XP</span></div></section>
+    <section className="status-hud"><div className="status-line"><span>EXPLORER</span><b>HP</b><div className="meter hp"><i style={{width:partnerHp+'%'}}/></div><strong>{partnerHp}</strong></div><div className="status-line"><span>STAMINA</span><b>SP</b><div className="meter stamina"><i style={{width:stamina+'%'}}/></div><strong>{stamina}</strong></div><div className="team-status"><span>PARTY</span>{Array.from({length:6},(_,i)=><i key={i} className={i<team.length?'filled':''}>{i<team.length?'W':'+'}</i>)}<small>{team.length}/6</small><span className="level-chip">LV {partnerLevel} · {experience}/100 XP</span></div></section>
     {!caught&&<div className="creature-tag"><span className="tag-dot"/> WATTLEKIT <small>Lv. 3</small>{nearby&&<small> · IN RANGE</small>}</div>}
     <div className="camera-hint">DRAG TO LOOK · PINCH TO ZOOM</div>
     <div className="mobile-controls">
       <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
-    <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={startBattle} disabled={!nearby}>BATTLE</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
+    <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={startBattle} disabled={!nearby||partnerHp<=0}>BATTLE</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
     {battleOpen&&<BattleOverlay team={team} level={partnerLevel} initialHp={partnerHp} onClose={(result,remainingHp)=>{setBattleOpen(false);setPartnerHp(remainingHp);if(result==='win'){const nextXp=experience+35;setExperience(nextXp%100);if(nextXp>=100){setPartnerLevel(value=>value+1);setMessage('Victory! Wattlekit levelled up to Lv. '+(partnerLevel+1)+'!');}else setMessage('Victory! Wattlekit earned 35 XP.');}else if(result==='lost')setMessage('Wattlekit needs healing. Use a healing herb from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
     {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<p>{caught?'Wattlekit · Discovered and caught · Lv. 3':'No creatures recorded yet. Find Wattlekit in the nearby bushland and use a capture capsule.'}<br/><br/>Team: {team.length?team.join(', '):'No Pokémon yet'}</p>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2<br/>Stamina: {stamina}/100<br/>Wattlekit: Lv. {partnerLevel} · {experience}/100 XP<br/>HP: {partnerHp}/100<br/>Healing herbs: {healingHerbs}<br/><button className="heal-button" disabled={partnerHp>=100||healingHerbs<=0} onClick={()=>{setPartnerHp(value=>Math.min(100,value+45));setHealingHerbs(value=>Math.max(0,value-1));setMessage('You used a healing herb. Wattlekit recovered 45 HP.');}}>USE HEALING HERB (+45 HP)</button></p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
   </main>;
