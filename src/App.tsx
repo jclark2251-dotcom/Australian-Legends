@@ -16,12 +16,13 @@ export default function App() {
   const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false});
   const [panel,setPanel] = useState<Panel>(null);
   const [message,setMessage] = useState('Explore the Red Centre. A wild Wattlekit is just ahead.');
-  const [caught,setCaught] = useState(false);
+  const [team,setTeam] = useState<string[]>(()=>{try{return JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];}catch{return [];}});
+  const [caught,setCaught] = useState(()=>{try{return (JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[]).includes('Wattlekit');}catch{return false;}});
   const [nearby,setNearby] = useState(false);
   const [capsules,setCapsules] = useState(5);
-  const [team,setTeam] = useState<string[]>([]);
+  const [team,setTeam] = useState<string[]>(()=>{try{return JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];}catch{return [];}});
   const creatureRef = useRef<THREE.Group|null>(null);
-  const caughtRef = useRef(false);
+  const caughtRef = useRef(caught);
   const [stick,setStick] = useState({x:0,y:0});
   const [sprinting,setSprinting] = useState(false);
   const [stamina,setStamina] = useState(100);
@@ -38,7 +39,8 @@ export default function App() {
     window.localStorage.setItem('al-partner-level',String(partnerLevel));
     window.localStorage.setItem('al-partner-hp',String(partnerHp));
     window.localStorage.setItem('al-healing-herbs',String(healingHerbs));
-  },[experience,partnerLevel,partnerHp,healingHerbs]);
+    window.localStorage.setItem('al-team',JSON.stringify(team));
+  },[experience,partnerLevel,partnerHp,healingHerbs,team]);
 
   useEffect(()=>{
     if(!mount.current)return;
@@ -344,7 +346,7 @@ export default function App() {
     setCapsules(value=>Math.max(0,value-1));
     if(Math.random()<.58){
       caughtRef.current=true;if(creatureRef.current)creatureRef.current.visible=false;
-      setCaught(true);setTeam(['Wattlekit']);setNearby(false);
+      setCaught(true);setTeam(current=>current.includes('Wattlekit')?current:[...current,'Wattlekit']);setNearby(false);
       setMessage('Capture successful! Wattlekit has joined your team and been added to the Pokédex.');
     }else setMessage('The capsule shook, then opened! Wattlekit escaped. Try again while you are close.');
   };
@@ -360,7 +362,7 @@ export default function App() {
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
     <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={startBattle} disabled={!nearby||partnerHp<=0}>BATTLE</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
-    {battleOpen&&<BattleOverlay team={team} level={partnerLevel} initialHp={partnerHp} onClose={(result,remainingHp)=>{setBattleOpen(false);setPartnerHp(remainingHp);if(result==='win'){const nextXp=experience+35;setExperience(nextXp%100);if(nextXp>=100){setPartnerLevel(value=>value+1);setMessage('Victory! Wattlekit levelled up to Lv. '+(partnerLevel+1)+'!');}else setMessage('Victory! Wattlekit earned 35 XP.');}else if(result==='lost')setMessage('Wattlekit needs healing. Use a healing herb from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
-    {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<p>{caught?'Wattlekit · Discovered and caught · Lv. 3':'No creatures recorded yet. Find Wattlekit in the nearby bushland and use a capture capsule.'}<br/><br/>Team: {team.length?team.join(', '):'No Pokémon yet'}</p>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2<br/>Stamina: {stamina}/100<br/>Wattlekit: Lv. {partnerLevel} · {experience}/100 XP<br/>HP: {partnerHp}/100<br/>Healing herbs: {healingHerbs}<br/><button className="heal-button" disabled={partnerHp>=100||healingHerbs<=0} onClick={()=>{setPartnerHp(value=>Math.min(100,value+45));setHealingHerbs(value=>Math.max(0,value-1));setMessage('You used a healing herb. Wattlekit recovered 45 HP.');}}>USE HEALING HERB (+45 HP)</button></p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
+    {battleOpen&&<BattleOverlay team={team} level={partnerLevel} initialHp={partnerHp} capsules={capsules} onCapture={(enemyHp)=>{if(capsules<=0)return false;setCapsules(value=>Math.max(0,value-1));const chance=Math.min(.88,.45+(35-enemyHp)*.012);if(Math.random()<chance){setTeam(current=>current.includes('Dustimp')?current:[...current,'Dustimp']);return true;}return false;}} onClose={(result,remainingHp)=>{setBattleOpen(false);setPartnerHp(remainingHp);if(result==='capture'){const nextXp=experience+20;setExperience(nextXp%100);if(nextXp>=100)setPartnerLevel(value=>value+1);setMessage('Capture successful! Dustimp joined your team and earned 20 XP.');}else if(result==='win'){const nextXp=experience+35;setExperience(nextXp%100);if(nextXp>=100){setPartnerLevel(value=>value+1);setMessage('Victory! Wattlekit levelled up to Lv. '+(partnerLevel+1)+'!');}else setMessage('Victory! Wattlekit earned 35 XP.');}else if(result==='lost')setMessage('Wattlekit needs healing. Use a healing herb from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
+    {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<p>{team.length?team.map(name=>name+' · Discovered and caught').join('<br/>'):'No creatures recorded yet. Find Wattlekit in the nearby bushland and use a capture capsule.'}<br/><br/>Team: {team.length?team.join(', '):'No Pokémon yet'}</p>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2<br/>Stamina: {stamina}/100<br/>Wattlekit: Lv. {partnerLevel} · {experience}/100 XP<br/>HP: {partnerHp}/100<br/>Healing herbs: {healingHerbs}<br/><button className="heal-button" disabled={partnerHp>=100||healingHerbs<=0} onClick={()=>{setPartnerHp(value=>Math.min(100,value+45));setHealingHerbs(value=>Math.max(0,value-1));setMessage('You used a healing herb. Wattlekit recovered 45 HP.');}}>USE HEALING HERB (+45 HP)</button></p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
   </main>;
 }
