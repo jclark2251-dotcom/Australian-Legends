@@ -26,14 +26,14 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
   tickRef.current+=.1;const next=4.2-(tickRef.current%4.2);setClock(next);setWarning(next<=1.25);
   if(next<=.12){
    const enemyMoves=enemySpecies.moves.filter(move=>move.power>0);const enemyMove=enemyMoves[Math.floor(Math.random()*enemyMoves.length)]??MOVE_DATA.Tackle;
-   let damage=enemyMove.power?Math.max(3,Math.round((enemyMove.power/4+enemyLevel*1.25)*(enemyAlpha?1.35:1))):7;
+   let damage=enemyMove.power?Math.max(3,Math.round((enemyMove.power/4+enemyLevel*1.25)*(enemyAlpha?1.35:1))):7;let absorbHeal=0;if(active.ability==='Levitate'&&enemyMove.type==='Ground')damage=0;
    if(attackDownRef.current)damage=Math.round(damage*.8);if(enemyAccuracyDownRef.current&&Math.random()<.25)damage=0;
    if(dodgeRef.current){damage=0;dodgeRef.current=false;setDodging(false);setMessage('Perfect dodge! '+enemyMove.name+' missed.');}
    else if(guardRef.current){damage=Math.ceil(damage*.35);guardRef.current=false;setMessage('Your guard reduced the incoming damage.');}
    else if(damage===0&&enemyAccuracyDownRef.current)setMessage(enemyName+' missed after its accuracy was reduced.');
-   else if(active.ability==='Water Absorb'&&enemyMove.type==='Water'){damage=0;updateActive({hp:Math.min(active.maxHp,active.hp+Math.round(active.maxHp*.25))});setMessage('Water Absorb restored '+active.name+'’s HP!');}
+   else if(active.ability==='Water Absorb'&&enemyMove.type==='Water'){damage=0;absorbHeal=Math.round(active.maxHp*.25);setMessage('Water Absorb restored '+active.name+'’s HP!');}
    else setMessage(enemyName+' used '+enemyMove.name+'.');
-   const nextHp=Math.max(0,active.hp-damage);updateActive({hp:nextHp});
+   const nextHp=Math.min(active.maxHp,Math.max(0,active.hp-damage)+absorbHeal);updateActive({hp:nextHp});
    if(nextHp<=0){const remaining=party.filter((member,index)=>index!==activeIndex&&member.hp>0);if(remaining.length){const nextIndex=party.findIndex((member,index)=>index!==activeIndex&&member.hp>0);setActiveIndex(nextIndex);setMessage(active.name+' is unable to battle. Go, '+party[nextIndex].name+'!');}else setFinished('lost');}
   }
  },100);return()=>window.clearInterval(timer);},[finished,active,activeIndex,enemySpecies,enemyLevel,enemyAlpha,enemyName,party]);
