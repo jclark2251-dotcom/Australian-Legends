@@ -23,6 +23,9 @@ export default function App() {
   const caughtRef = useRef(false);
   const [stick,setStick] = useState({x:0,y:0});
   const [sprinting,setSprinting] = useState(false);
+  const [stamina,setStamina] = useState(100);
+  const staminaRef = useRef(100);
+  const staminaUiClock = useRef(0);
 
   useEffect(()=>{
     if(!mount.current)return;
@@ -243,7 +246,12 @@ export default function App() {
       const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw));
       const right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
       const desired=new THREE.Vector3().addScaledVector(forward,inputY*normal).addScaledVector(right,inputX*normal);
-      const sprintingNow=controls.current.sprint||keys.has('shift');
+      const wantsSprint=controls.current.sprint||keys.has('shift');
+      const sprintingNow=wantsSprint&&staminaRef.current>0.5&&length>.08;
+      if(sprintingNow)staminaRef.current=Math.max(0,staminaRef.current-dt*24);
+      else staminaRef.current=Math.min(100,staminaRef.current+dt*16);
+      staminaUiClock.current+=dt;
+      if(staminaUiClock.current>.15){staminaUiClock.current=0;setStamina(Math.round(staminaRef.current));}
       const topSpeed=sprintingNow?8.2:5.1;
       desired.multiplyScalar(length>.1?topSpeed*Math.min(1,length):0);
       // Acceleration and braking avoid the abrupt, slippery movement of the prototype.
@@ -309,7 +317,7 @@ export default function App() {
     setStick({x,y});controls.current.x=x;controls.current.y=-y;
   };
   const resetStick=()=>{setStick({x:0,y:0});controls.current.x=0;controls.current.y=0;};
-  const jump=()=>{controls.current.jump=true;setMessage('You leap over the red earth.');};
+  const jump=()=>{if(staminaRef.current<12){setMessage('You need more stamina before jumping.');return;}staminaRef.current=Math.max(0,staminaRef.current-12);setStamina(Math.round(staminaRef.current));controls.current.jump=true;setMessage('You leap over the red earth.');};
   const interact=()=>{
     if(caught){setMessage('Wattlekit is already travelling with your team.');return;}
     if(!nearby){setMessage('Move closer to the Wattlekit ahead.');return;}
@@ -330,6 +338,7 @@ export default function App() {
     <div className="scene" ref={mount}/>
     <header className="topbar"><div className="brand"><span className="brand-mark">✦</span><div><strong>AUSTRALIAN LEGENDS</strong><small>FIELD EXPEDITION 01</small></div></div><div className="region"><span className="live-dot"/> RED CENTRE <span>☀ 26°</span></div></header>
     <section className="quest-card"><small>FIELD RESEARCH</small><strong>Discover the Red Centre</strong><span>Explore the outback and meet its wild inhabitants.</span><div className="progress"><i/></div><small>{caught?'02':'01'} / 05 DISCOVERIES</small></section>
+    <section className="status-hud"><div className="status-line"><span>EXPLORER</span><b>HP</b><div className="meter hp"><i/></div><strong>100</strong></div><div className="status-line"><span>STAMINA</span><b>SP</b><div className="meter stamina"><i style={{width:stamina+'%'}}/></div><strong>{stamina}</strong></div><div className="team-status"><span>PARTY</span>{Array.from({length:6},(_,i)=><i key={i} className={i<team.length?'filled':''}>{i<team.length?'W':'+'}</i>)}<small>{team.length}/6</small></div></section>
     {!caught&&<div className="creature-tag"><span className="tag-dot"/> WATTLEKIT <small>Lv. 3</small>{nearby&&<small> · IN RANGE</small>}</div>}
     <div className="camera-hint">DRAG TO LOOK · PINCH TO ZOOM</div>
     <div className="mobile-controls">
@@ -337,6 +346,6 @@ export default function App() {
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
     <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
-    {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<p>{caught?'Wattlekit · Discovered and caught · Lv. 3':'No creatures recorded yet. Find Wattlekit in the nearby bushland and use a capture capsule.'}<br/><br/>Team: {team.length?team.join(', '):'No Pokémon yet'}</p>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2</p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
+    {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<p>{caught?'Wattlekit · Discovered and caught · Lv. 3':'No creatures recorded yet. Find Wattlekit in the nearby bushland and use a capture capsule.'}<br/><br/>Team: {team.length?team.join(', '):'No Pokémon yet'}</p>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2<br/>Stamina: {stamina}/100</p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
   </main>;
 }
