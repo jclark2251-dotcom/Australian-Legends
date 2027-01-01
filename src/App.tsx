@@ -183,31 +183,53 @@ export default function App() {
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-    let cameraYaw=0,cameraPitch=.58,jumpVelocity=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0;
+    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0;
+    const activePointers=new Map<number,{x:number;y:number}>();
     const velocity=new THREE.Vector3();
     const pointerDown=(e:PointerEvent)=>{
-      // Capture the touch so camera movement continues even if the finger leaves the canvas.
       if(e.pointerType==='mouse'&&e.button!==0)return;
-      dragPointer=e.pointerId;dragX=e.clientX;dragY=e.clientY;
+      activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
       try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}
+      if(activePointers.size>=2){
+        dragPointer=null;dragX=null;dragY=null;
+        const points=[...activePointers.values()];
+        pinchStartDistance=Math.max(1,Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y));
+        pinchStartCameraDistance=cameraDistance;
+      }else{
+        dragPointer=e.pointerId;dragX=e.clientX;dragY=e.clientY;
+      }
     };
     const pointerMove=(e:PointerEvent)=>{
+      if(!activePointers.has(e.pointerId))return;
+      activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(activePointers.size>=2){
+        const points=[...activePointers.values()];
+        const distance=Math.max(1,Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y));
+        cameraDistance=THREE.MathUtils.clamp(pinchStartCameraDistance*pinchStartDistance/distance,4.4,15.5);
+        return;
+      }
       if(dragPointer!==e.pointerId||dragX===null||dragY===null)return;
       const dx=e.clientX-dragX,dy=e.clientY-dragY;
-      cameraYaw-=dx*.0052;
-      cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0032,.28,.92);
+      cameraYaw-=dx*.0042;
+      cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.0025,.30,.88);
       dragX=e.clientX;dragY=e.clientY;
     };
     const pointerUp=(e:PointerEvent)=>{
-      if(dragPointer!==e.pointerId)return;
-      dragPointer=null;dragX=null;dragY=null;
+      activePointers.delete(e.pointerId);
+      if(dragPointer===e.pointerId){dragPointer=null;dragX=null;dragY=null;}
+      if(activePointers.size===1){
+        const remaining=[...activePointers.entries()][0];
+        dragPointer=remaining[0];dragX=remaining[1].x;dragY=remaining[1].y;
+      }
       try{if(renderer.domElement.hasPointerCapture(e.pointerId))renderer.domElement.releasePointerCapture(e.pointerId);}catch{}
     };
+    const wheelZoom=(e:WheelEvent)=>{e.preventDefault();cameraDistance=THREE.MathUtils.clamp(cameraDistance+e.deltaY*.012,4.4,15.5);};
     renderer.domElement.addEventListener('pointerdown',pointerDown);
     renderer.domElement.addEventListener('pointermove',pointerMove);
     renderer.domElement.addEventListener('pointerup',pointerUp);
     renderer.domElement.addEventListener('pointercancel',pointerUp);
     renderer.domElement.addEventListener('lostpointercapture',pointerUp);
+    renderer.domElement.addEventListener('wheel',wheelZoom,{passive:false});
     const clock=new THREE.Clock();
     const wanderTarget=new THREE.Vector3(1.1,0,-5.7);
     const animate=()=>{
@@ -261,8 +283,8 @@ export default function App() {
         if(proximityElapsed>.2){proximityElapsed=0;setNearby(player.position.distanceTo(creature.position)<4.8);}
       }
       // Camera is deliberately aimed at the first creature on the opening view.
-      const horizontal=Math.cos(cameraPitch)*8.4;
-      const offset=new THREE.Vector3(-Math.sin(cameraYaw)*horizontal,Math.sin(cameraPitch)*8.4,Math.cos(cameraYaw)*horizontal);
+      const horizontal=Math.cos(cameraPitch)*cameraDistance;
+      const offset=new THREE.Vector3(-Math.sin(cameraYaw)*horizontal,Math.sin(cameraPitch)*cameraDistance,Math.cos(cameraYaw)*horizontal);
       camera.position.lerp(player.position.clone().add(offset),1-Math.exp(-dt*7.5));
       const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.9,1.65+player.position.y,-Math.cos(cameraYaw)*1.9);
       camera.lookAt(player.position.clone().add(lookAhead));
@@ -274,7 +296,7 @@ export default function App() {
     return()=>{
       active=false;window.removeEventListener('resize',resize);window.removeEventListener('keydown',keyDown);window.removeEventListener('keyup',keyUp);
       renderer.domElement.removeEventListener('pointerdown',pointerDown);renderer.domElement.removeEventListener('pointermove',pointerMove);
-      renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);renderer.domElement.removeEventListener('lostpointercapture',pointerUp);
+      renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);renderer.domElement.removeEventListener('lostpointercapture',pointerUp);renderer.domElement.removeEventListener('wheel',wheelZoom);
       creatureRef.current=null;renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
     };
   },[]);
@@ -309,7 +331,7 @@ export default function App() {
     <header className="topbar"><div className="brand"><span className="brand-mark">✦</span><div><strong>AUSTRALIAN LEGENDS</strong><small>FIELD EXPEDITION 01</small></div></div><div className="region"><span className="live-dot"/> RED CENTRE <span>☀ 26°</span></div></header>
     <section className="quest-card"><small>FIELD RESEARCH</small><strong>Discover the Red Centre</strong><span>Explore the outback and meet its wild inhabitants.</span><div className="progress"><i/></div><small>{caught?'02':'01'} / 05 DISCOVERIES</small></section>
     {!caught&&<div className="creature-tag"><span className="tag-dot"/> WATTLEKIT <small>Lv. 3</small>{nearby&&<small> · IN RANGE</small>}</div>}
-    <div className="camera-hint">DRAG TO LOOK AROUND</div>
+    <div className="camera-hint">DRAG TO LOOK · PINCH TO ZOOM</div>
     <div className="mobile-controls">
       <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
