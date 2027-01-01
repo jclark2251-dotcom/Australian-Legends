@@ -166,3 +166,14 @@ html,body,#root,.game-shell{overscroll-behavior:none}
 /* Rare and Alpha encounter feedback */
 .creature-tag.alpha-tag{background:linear-gradient(135deg,#642d24f2,#321d1af2);border-color:#ff9b67;box-shadow:0 0 22px #ff714d88,0 5px 22px #1b211b55}
 .creature-tag.alpha-tag .tag-dot{background:#ff835c;box-shadow:0 0 12px #ff835c}
+
+/* Party management and individual Pokémon status */
+.party-list{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto}
+.party-member{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px;border:1px solid #ffffff25;border-radius:11px;background:#ffffff0d;color:#f4eddb}
+.party-member.active{border-color:#e9bd69;background:#e9bd691c}
+.party-member strong{font:700 12px 'Space Grotesk'}
+.party-member span{font-size:10px;color:#e9c777}
+.party-member small{font-size:9px;color:#b8c8b8;line-height:1.5}
+.battle-party{max-height:105px;overflow:auto}
+.battle-party button{display:flex;flex-direction:column;gap:3px;text-align:left}
+.battle-party button:disabled{opacity:.4}
