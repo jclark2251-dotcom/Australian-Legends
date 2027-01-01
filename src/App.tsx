@@ -3,13 +3,18 @@ import * as THREE from 'three';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap } from 'lucide-react';
 
 type Panel = 'dex' | 'bag' | 'map' | null;
-type Controls = { x:number; y:number; sprint:boolean; jump:boolean; cameraDelta:number };
+type Controls = { x:number; y:number; sprint:boolean; jump:boolean };
+
+const mat = (colour:string, roughness=0.82, metalness=0) => new THREE.MeshStandardMaterial({color:colour,roughness,metalness});
+const mesh = (geometry:THREE.BufferGeometry, material:THREE.Material, parent:THREE.Object3D, x=0,y=0,z=0) => {
+  const item=new THREE.Mesh(geometry,material);item.position.set(x,y,z);item.castShadow=true;item.receiveShadow=true;parent.add(item);return item;
+};
 
 export default function App() {
   const mount = useRef<HTMLDivElement>(null);
-  const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false,cameraDelta:0});
+  const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false});
   const [panel,setPanel] = useState<Panel>(null);
-  const [message,setMessage] = useState('Explore the Red Centre. A wild Wattlekit is nearby.');
+  const [message,setMessage] = useState('Explore the Red Centre. A wild Wattlekit is just ahead.');
   const [caught,setCaught] = useState(false);
   const [nearby,setNearby] = useState(false);
   const [capsules,setCapsules] = useState(5);
@@ -23,68 +28,149 @@ export default function App() {
     if(!mount.current)return;
     const host=mount.current;
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color('#9bb9b4');
-    scene.fog=new THREE.Fog('#9bb9b4',28,105);
-    const camera=new THREE.PerspectiveCamera(58,host.clientWidth/host.clientHeight,.1,180);
-    const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+    scene.background=new THREE.Color('#a9c5c3');
+    scene.fog=new THREE.FogExp2('#a9c5c3',0.0085);
+    const camera=new THREE.PerspectiveCamera(52,host.clientWidth/host.clientHeight,.1,220);
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.7));
     renderer.setSize(host.clientWidth,host.clientHeight);
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace=THREE.SRGBColorSpace;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=1.15;
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xe5f4ed,0x8b5837,2));
-    const sun=new THREE.DirectionalLight(0xffedcf,2.2);sun.position.set(-8,15,7);scene.add(sun);
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:'#b66b43',roughness:1}));
-    ground.rotation.x=-Math.PI/2;scene.add(ground);
-    const rockMat=[new THREE.MeshStandardMaterial({color:'#98583d'}),new THREE.MeshStandardMaterial({color:'#c27b50'})];
-    for(let i=0;i<34;i++){
-      const a=i*2.399,r=12+(i%5)*4;
-      const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),rockMat[i%2]);
-      rock.position.set(Math.cos(a)*r,1.4+(i%4)*.5,-23-Math.sin(a)*r);
-      rock.scale.set(3+(i%3),2+(i%4),2.5);scene.add(rock);
+    scene.add(new THREE.HemisphereLight(0xdceeff,0x74503a,2.05));
+    const sun=new THREE.DirectionalLight(0xffe0ad,3.1);
+    sun.position.set(-24,32,18);sun.castShadow=true;
+    sun.shadow.mapSize.set(1536,1536);
+    sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;
+    sun.shadow.bias=-0.00025;scene.add(sun);
+    const fill=new THREE.DirectionalLight(0xc4d9df,.75);fill.position.set(18,10,-20);scene.add(fill);
+
+    // Layered red-earth terrain with natural colour variation.
+    const ground=mesh(new THREE.PlaneGeometry(220,220,1,1),mat('#a75f3c'),scene);
+    ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;
+    const earthColours=['#bd7650','#8e4f37','#d18a5c','#9d593e','#c27a50'];
+    for(let i=0;i<115;i++){
+      const patch=mesh(new THREE.CircleGeometry(1,12),mat(earthColours[i%earthColours.length]),scene,(Math.random()-.5)*115,.018,(Math.random()-.5)*115);
+      patch.rotation.x=-Math.PI/2;patch.scale.set(1.5+Math.random()*5,.7+Math.random()*3,1);patch.material=(patch.material as THREE.MeshStandardMaterial).clone();(patch.material as THREE.MeshStandardMaterial).transparent=true;(patch.material as THREE.MeshStandardMaterial).opacity=.22;
     }
-    const trunkMat=new THREE.MeshStandardMaterial({color:'#59402e'});
-    const leafMat=new THREE.MeshStandardMaterial({color:'#536e4d'});
-    for(let i=0;i<22;i++){
-      const x=(Math.random()-.5)*55,z=(Math.random()-.5)*55;
-      if(Math.abs(x)<5&&Math.abs(z)<7)continue;
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,2.1,5),trunkMat);trunk.position.set(x,1,z);scene.add(trunk);
-      const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),leafMat);crown.position.set(x,2.5,z);crown.scale.set(1.1,1.25,1);scene.add(crown);
+    // Distant sandstone escarpments create a recognisable outback horizon.
+    const ridgeMat=mat('#87513e'),ridgeLight=mat('#a96849');
+    for(let i=0;i<13;i++){
+      const ridge=mesh(new THREE.ConeGeometry(7+Math.random()*8,10+Math.random()*13,5),i%2?ridgeMat:ridgeLight,scene,(i-6)*13,4,-48-Math.random()*20);
+      ridge.scale.z=.65;ridge.rotation.y=Math.random()*.8;
+    }
+    // Eucalypts: branching trunks, layered foliage and varied silhouettes.
+    const bark=mat('#68513e'),leafA=mat('#536f55'),leafB=mat('#78906a'),leafC=mat('#3f604d');
+    for(let i=0;i<42;i++){
+      const x=(Math.random()-.5)*76,z=(Math.random()-.5)*76;
+      if(Math.abs(x)<7&&z>-13&&z<11)continue;
+      const tree=new THREE.Group();tree.position.set(x,0,z);scene.add(tree);
+      const h=2.4+Math.random()*2.2;
+      const trunk=mesh(new THREE.CylinderGeometry(.13,.25,h,8),bark,tree,0,h/2,0);trunk.rotation.z=(Math.random()-.5)*.12;
+      for(let b=0;b<3;b++){
+        const branch=mesh(new THREE.CylinderGeometry(.045,.09,1.1,6),bark,tree,(Math.random()-.5)*.5,h*.65+b*.25,0);
+        branch.rotation.z=(b-1)*.7;
+      }
+      for(let c=0;c<4;c++){
+        const crown=mesh(new THREE.IcosahedronGeometry(.8+Math.random()*.45,1),[leafA,leafB,leafC][c%3],tree,(Math.random()-.5)*.85,h+.35+(Math.random()-.5)*.55,(Math.random()-.5)*.65);
+        crown.scale.set(1.05,1.25,.9);
+      }
+    }
+    // Low scrub, spinifex clumps and scattered weathered rocks.
+    const scrubMat=[mat('#6d794b'),mat('#879052'),mat('#4d694b')];
+    for(let i=0;i<150;i++){
+      const x=(Math.random()-.5)*90,z=(Math.random()-.5)*90;
+      if(Math.abs(x)<5&&z>-12&&z<8)continue;
+      const bush=new THREE.Group();bush.position.set(x,0,z);scene.add(bush);
+      for(let j=0;j<5;j++){
+        const blade=mesh(new THREE.ConeGeometry(.12+Math.random()*.13,.55+Math.random()*.65,5),scrubMat[j%3],bush,(Math.random()-.5)*.55,.25,(Math.random()-.5)*.55);
+        blade.rotation.z=(Math.random()-.5)*.8;
+      }
+    }
+    const rockMaterials=[mat('#80503b'),mat('#b87855'),mat('#6e493b')];
+    for(let i=0;i<58;i++){
+      const x=(Math.random()-.5)*92,z=(Math.random()-.5)*92;
+      if(Math.abs(x)<5&&z>-12&&z<8)continue;
+      const rock=mesh(new THREE.DodecahedronGeometry(.7+Math.random()*1.8,1),rockMaterials[i%3],scene,x,.45+Math.random()*.5,z);
+      rock.scale.set(1.3,.75,.9);rock.rotation.set(Math.random(),Math.random(),Math.random());
     }
 
-    // Original placeholder creature: Wattlekit, a golden bushland companion.
-    const creature=new THREE.Group(),gold=new THREE.MeshStandardMaterial({color:'#e9b84e',roughness:.85});
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),gold);body.scale.set(1,.85,1.15);body.position.y=.85;creature.add(body);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),gold);head.position.set(0,1.55,.48);creature.add(head);
-    const earGeo=new THREE.ConeGeometry(.17,.55,5);
-    for(const x of [-.3,.3]){const ear=new THREE.Mesh(earGeo,gold);ear.position.set(x,2,.48);ear.rotation.z=x<0?.25:-.25;creature.add(ear);}
-    const eyeMat=new THREE.MeshStandardMaterial({color:'#29251e'});
-    for(const x of [-.17,.17]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);eye.position.set(x,1.58,.89);creature.add(eye);}
-    // Keep the first encounter clearly in front of the player and easy to spot.
-    creature.scale.setScalar(1.35);
-    creature.position.set(0,0,-4.8);
-    const encounterRing=new THREE.Mesh(
-      new THREE.TorusGeometry(1.25,.055,8,40),
-      new THREE.MeshBasicMaterial({color:'#f6d477',transparent:true,opacity:.9})
-    );
-    encounterRing.rotation.x=-Math.PI/2;encounterRing.position.y=.08;creature.add(encounterRing);
-    const glow=new THREE.Mesh(
-      new THREE.SphereGeometry(.12,10,8),
-      new THREE.MeshBasicMaterial({color:'#fff0a6'})
-    );
-    glow.position.set(0,2.65,0);creature.add(glow);
+    // Original Wattlekit creature: a detailed, friendly Australian bushland animal.
+    const creature=new THREE.Group();
+    const fur=mat('#c88c42'),furLight=mat('#e0ad61'),furDark=mat('#80542e'),cream=mat('#f0d9a8'),noseMat=mat('#30251e',.45),eyeMat=mat('#171714',.25);
+    const body=mesh(new THREE.SphereGeometry(.8,28,20),fur,creature,0,.92,0);body.scale.set(1.08,.88,1.28);
+    const chest=mesh(new THREE.SphereGeometry(.48,24,16),cream,creature,0,.75,.58);chest.scale.set(.8,1,.45);
+    const head=new THREE.Group();head.position.set(0,1.58,.48);creature.add(head);
+    const skull=mesh(new THREE.SphereGeometry(.53,28,20),furLight,head,0,0,0);skull.scale.set(1,.9,1.05);
+    const muzzle=mesh(new THREE.SphereGeometry(.29,20,14),cream,head,0,-.16,.42);muzzle.scale.set(1,.72,1.1);
+    mesh(new THREE.SphereGeometry(.105,16,12),noseMat,head,0,-.08,.68);
+    for(const x of [-.22,.22]){
+      const eye=mesh(new THREE.SphereGeometry(.065,14,10),eyeMat,head,x,.1,.47);
+      mesh(new THREE.SphereGeometry(.018,8,8),mat('#ffffff',.2),head,x-.018,.125,.52);
+      const ear=mesh(new THREE.SphereGeometry(.2,18,12),furDark,head,x*1.65,.38,-.02);ear.scale.set(.65,1.2,.5);
+      mesh(new THREE.SphereGeometry(.12,14,10),cream,head,x*1.65,.39,.055).scale.set(.65,1.1,.5);
+    }
+    // Soft dorsal spines and markings give the silhouette a distinctive creature identity.
+    for(let row=0;row<3;row++)for(let col=0;col<5;col++){
+      const spike=mesh(new THREE.ConeGeometry(.075,.38,5),furDark,creature,(col-2)*.25,1.55+Math.sin(col/4*Math.PI)*.12,-.55-row*.18);
+      spike.rotation.x=-.28;spike.rotation.z=(col-2)*.08;
+    }
+    const legs:THREE.Group[]=[];
+    for(const x of [-.48,.48])for(const z of [-.48,.48]){
+      const leg=new THREE.Group();leg.position.set(x,.55,z);creature.add(leg);legs.push(leg);
+      const limb=mesh(new THREE.CapsuleGeometry(.16,.38,4,8),furDark,leg,0,-.22,0);
+      mesh(new THREE.SphereGeometry(.18,14,10),fur,leg,0,-.42,.08);
+      for(let t=-1;t<=1;t++)mesh(new THREE.ConeGeometry(.035,.11,5),cream,leg,t*.09,-.48,.19);
+    }
+    const tail=mesh(new THREE.SphereGeometry(.19,14,10),furDark,creature,0,.75,-.95);tail.scale.set(.8,.8,1.2);
+    creature.scale.setScalar(1.12);
+    creature.position.set(0,0,-5.2);
     scene.add(creature);creatureRef.current=creature;
+    // A separate ground ring and beacon stay visible even while the creature turns.
+    const ring=mesh(new THREE.TorusGeometry(1.35,.045,10,64),new THREE.MeshBasicMaterial({color:'#ffe29a'}),scene,0,.08,-5.2);
+    ring.rotation.x=-Math.PI/2;
+    const beacon=mesh(new THREE.CylinderGeometry(.035,.035,2.8,10,1,true),new THREE.MeshBasicMaterial({color:'#ffe6a8',transparent:true,opacity:.22,depthWrite:false}),scene,0,3.05,-5.2);
+    const beaconTop=mesh(new THREE.SphereGeometry(.16,14,12),new THREE.MeshBasicMaterial({color:'#fff0b7'}),scene,0,4.55,-5.2);
 
+    // Explorer character with layered clothing, face, hat, gloves, boots and field backpack.
     const player=new THREE.Group();
-    const jacket=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.75,4,8),new THREE.MeshStandardMaterial({color:'#294d49'}));jacket.position.y=1;player.add(jacket);
-    const hat=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.1,12),new THREE.MeshStandardMaterial({color:'#d9b77a'}));hat.position.y=1.75;player.add(hat);
+    const skin=mat('#bd805d'),shirt=mat('#e0d1b0'),jacket=mat('#344f48'),jacketTrim=mat('#a7a17a'),pants=mat('#5a5142'),boots=mat('#302c27'),hatMat=mat('#c9a56d'),pack=mat('#8a5637');
+    const torso=mesh(new THREE.CapsuleGeometry(.36,.72,8,14),jacket,player,0,1.12,0);torso.scale.set(1,1,.75);
+    mesh(new THREE.SphereGeometry(.23,18,14),skin,player,0,1.86,.02);
+    const neck=mesh(new THREE.CylinderGeometry(.12,.14,.2,12),skin,player,0,1.83,0);
+    const shirtFront=mesh(new THREE.BoxGeometry(.28,.42,.035),shirt,player,0,1.22,.28);
+    const collar=mesh(new THREE.ConeGeometry(.18,.18,4),shirt,player,0,1.63,.28);collar.rotation.x=Math.PI;
+    const headGroup=new THREE.Group();headGroup.position.set(0,1.92,.02);player.add(headGroup);
+    mesh(new THREE.SphereGeometry(.25,22,18),skin,headGroup,0,0,0).scale.set(.9,1.08,.88);
+    const hair=mesh(new THREE.SphereGeometry(.255,18,12),mat('#47352b'),headGroup,0,.13,-.02);hair.scale.set(1,.65,1);
+    for(const x of [-.09,.09])mesh(new THREE.SphereGeometry(.022,8,8),eyeMat,headGroup,x,-.015,.215);
+    const brim=mesh(new THREE.CylinderGeometry(.57,.57,.075,32),hatMat,headGroup,0,.28,0);
+    const crown=mesh(new THREE.CylinderGeometry(.34,.39,.34,20),hatMat,headGroup,0,.47,0);
+    mesh(new THREE.SphereGeometry(.08,12,10),mat('#775334'),headGroup,0,.66,0);
+    // Backpack behind the shoulders.
+    mesh(new THREE.BoxGeometry(.56,.7,.3),pack,player,0,1.23,-.31);
+    mesh(new THREE.BoxGeometry(.42,.16,.32),mat('#b37a4b'),player,0,1.58,-.31);
+    for(const x of [-.48,.48]){
+      const arm=new THREE.Group();arm.position.set(x,1.48,0);player.add(arm);
+      const sleeve=mesh(new THREE.CapsuleGeometry(.14,.5,5,10),jacket,arm,0,-.28,0);sleeve.rotation.z=x*.22;
+      mesh(new THREE.SphereGeometry(.13,12,10),skin,arm,0,-.62,.04);
+      const leg=new THREE.Group();leg.position.set(x*.48,.66,0);player.add(leg);
+      mesh(new THREE.CapsuleGeometry(.16,.5,5,10),pants,leg,0,-.24,0);
+      mesh(new THREE.BoxGeometry(.3,.17,.46),boots,leg,0,-.55,.1);
+      (player.userData.legs??=[]).push(leg);
+      (player.userData.arms??=[]).push(arm);
+    }
     player.position.set(0,0,2);scene.add(player);
 
     const keys=new Set<string>();
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-    let cameraYaw=0,jumpVelocity=0,elapsed=0,active=true;
-    let dragX:number|null=null;
+    let cameraYaw=0,jumpVelocity=0,elapsed=0,active=true,dragX:number|null=null,proximityElapsed=0,wanderElapsed=0;
     const pointerDown=(e:PointerEvent)=>{dragX=e.clientX;};
     const pointerMove=(e:PointerEvent)=>{if(dragX!==null){cameraYaw-=(e.clientX-dragX)*.006;dragX=e.clientX;}};
     const pointerUp=()=>{dragX=null;};
@@ -92,10 +178,8 @@ export default function App() {
     renderer.domElement.addEventListener('pointermove',pointerMove);
     renderer.domElement.addEventListener('pointerup',pointerUp);
     renderer.domElement.addEventListener('pointercancel',pointerUp);
-
     const clock=new THREE.Clock();
-    let proximityElapsed=0,wanderElapsed=0;
-    const wanderTarget=new THREE.Vector3(1.2,0,-6);
+    const wanderTarget=new THREE.Vector3(1.1,0,-5.7);
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
@@ -104,30 +188,39 @@ export default function App() {
       const keyboardY=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
       const inputX=keyboardX||controls.current.x,inputY=keyboardY||controls.current.y;
       const length=Math.hypot(inputX,inputY),normal=length>1?1/length:1;
-      const speed=(controls.current.sprint||keys.has('shift')?8:5)*dt;
+      const speed=(controls.current.sprint||keys.has('shift')?7.2:4.5)*dt;
       const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw));
       const right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
       player.position.addScaledVector(forward,inputY*normal*speed);
       player.position.addScaledVector(right,inputX*normal*speed);
-      player.position.x=THREE.MathUtils.clamp(player.position.x,-22,22);
-      player.position.z=THREE.MathUtils.clamp(player.position.z,-42,18);
+      player.position.x=THREE.MathUtils.clamp(player.position.x,-28,28);
+      player.position.z=THREE.MathUtils.clamp(player.position.z,-48,22);
       if(length>.08)player.rotation.y=Math.atan2(inputX,-inputY)+cameraYaw;
       if(controls.current.jump&&player.position.y<=.001)jumpVelocity=5.2;
       controls.current.jump=false;
       jumpVelocity-=13*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);
       if(player.position.y===0)jumpVelocity=0;
+      const moving=length>.08;
+      const swing=moving?Math.sin(elapsed*(controls.current.sprint||keys.has('shift')?12:8))*.48:0;
+      (player.userData.legs as THREE.Group[]).forEach((leg,i)=>leg.rotation.x=swing*(i%2===0?1:-1));
+      (player.userData.arms as THREE.Group[]).forEach((arm,i)=>arm.rotation.x=-swing*(i%2===0?1:-1));
       if(!caughtRef.current){
         wanderElapsed+=dt;
-        if(wanderElapsed>3.2){wanderElapsed=0;wanderTarget.set((Math.random()-.5)*3,0,-5.8+(Math.random()-.5)*2.4);}
-        const wanderDirection=wanderTarget.clone().sub(creature.position);wanderDirection.y=0;
-        if(wanderDirection.length()>.18){wanderDirection.normalize();creature.position.addScaledVector(wanderDirection,dt*.62);creature.rotation.y=Math.atan2(wanderDirection.x,wanderDirection.z);}
-        creature.position.y=Math.sin(elapsed*2)*.08;
+        if(wanderElapsed>4){wanderElapsed=0;wanderTarget.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}
+        const direction=wanderTarget.clone().sub(creature.position);direction.y=0;
+        if(direction.length()>.2){direction.normalize();creature.position.addScaledVector(direction,dt*.32);creature.rotation.y=Math.atan2(direction.x,direction.z);}
+        creature.position.y=Math.sin(elapsed*2.1)*.045;
+        legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);
+        ring.position.x=creature.position.x;ring.position.z=creature.position.z;
+        beacon.position.x=creature.position.x;beacon.position.z=creature.position.z;
+        beaconTop.position.x=creature.position.x;beaconTop.position.z=creature.position.z;
         proximityElapsed+=dt;
         if(proximityElapsed>.2){proximityElapsed=0;setNearby(player.position.distanceTo(creature.position)<4.8);}
       }
-      const offset=new THREE.Vector3(Math.sin(cameraYaw)*9,5.7,Math.cos(cameraYaw)*9);
-      camera.position.lerp(player.position.clone().add(offset),.12);
-      camera.lookAt(player.position.x,2.0+player.position.y,player.position.z-3.2);
+      // Camera is deliberately aimed at the first creature on the opening view.
+      const offset=new THREE.Vector3(Math.sin(cameraYaw)*8.2,4.7,Math.cos(cameraYaw)*8.2);
+      camera.position.lerp(player.position.clone().add(offset),.13);
+      camera.lookAt(player.position.x,1.75+player.position.y,player.position.z-3.8);
       renderer.render(scene,camera);
     };
     animate();
@@ -152,7 +245,7 @@ export default function App() {
   const jump=()=>{controls.current.jump=true;setMessage('You leap over the red earth.');};
   const interact=()=>{
     if(caught){setMessage('Wattlekit is already travelling with your team.');return;}
-    if(!nearby){setMessage('Move closer to Wattlekit. It is wandering among the red rocks.');return;}
+    if(!nearby){setMessage('Move closer to the Wattlekit ahead.');return;}
     setMessage('Wattlekit is watching you curiously. Tap THROW to try a capture capsule.');
   };
   const throwCapsule=()=>{
@@ -161,13 +254,10 @@ export default function App() {
     if(capsules<=0){setMessage('You are out of capture capsules.');return;}
     setCapsules(value=>Math.max(0,value-1));
     if(Math.random()<.58){
-      caughtRef.current=true;
-      if(creatureRef.current)creatureRef.current.visible=false;
+      caughtRef.current=true;if(creatureRef.current)creatureRef.current.visible=false;
       setCaught(true);setTeam(['Wattlekit']);setNearby(false);
       setMessage('Capture successful! Wattlekit has joined your team and been added to the Pokédex.');
-    }else{
-      setMessage('The capsule shook, then opened! Wattlekit escaped. Try again while you are close.');
-    }
+    }else setMessage('The capsule shook, then opened! Wattlekit escaped. Try again while you are close.');
   };
   return <main className="game-shell">
     <div className="scene" ref={mount}/>
@@ -176,16 +266,10 @@ export default function App() {
     {!caught&&<div className="creature-tag"><span className="tag-dot"/> WATTLEKIT <small>Lv. 3</small>{nearby&&<small> · IN RANGE</small>}</div>}
     <div className="camera-hint">DRAG TO LOOK AROUND</div>
     <div className="mobile-controls">
-      <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application">
-        <div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/>
-      </div>
+      <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
-    <div className="bottom-hud">
-      <div className="message"><span>✦</span>{message}</div>
-      <div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div>
-      <nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav>
-    </div>
+    <div className="bottom-hud"><div className="message"><span>✦</span>{message}</div><div className="action-row"><button className="action primary" onClick={interact}><Heart size={18}/>{caught?'CAUGHT':nearby?'OBSERVE':'APPROACH'}</button><button className="action" onClick={throwCapsule} disabled={caught||capsules===0}>THROW · {capsules}</button></div><nav className="nav"><button onClick={()=>setPanel(panel==='dex'?null:'dex')}><BookOpen/><span>POKÉDEX</span></button><button onClick={()=>setPanel(panel==='bag'?null:'bag')}><Backpack/><span>BAG</span></button><button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button><button onClick={()=>setMessage('Settings will be added in a later build.')}><Menu/><span>MENU</span></button></nav></div>
     {panel&&<div className="panel"><button className="close" onClick={()=>setPanel(null)}><X/></button><small>FIELD COMPANION</small><h2>{panel==='dex'?'Pokédex':panel==='bag'?'Satchel':'Region map'}</h2>{panel==='dex'?<p>{caught?'Wattlekit · Discovered and caught · Lv. 3':'No creatures recorded yet. Find Wattlekit in the nearby bushland and use a capture capsule.'}<br/><br/>Team: {team.length?team.join(', '):'No Pokémon yet'}</p>:panel==='bag'?<p>Capture capsules: {capsules}<br/>Field snacks: 3<br/>Healing herbs: 2</p>:<p>RED CENTRE<br/>Next regions: Tropical North · East Coast · Southern Coast</p>}</div>}
   </main>;
 }
