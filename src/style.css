@@ -385,3 +385,5 @@ html,body,#root,.game-shell{overscroll-behavior:none}
  .detail-stat-grid,.detail-info-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
  .detail-move-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.battle-status{display:inline-flex;align-self:center;padding:3px 7px;border-radius:6px;background:#a44e3b;color:#fff1dc!important;font:700 7px 'Space Grotesk';letter-spacing:.7px}
