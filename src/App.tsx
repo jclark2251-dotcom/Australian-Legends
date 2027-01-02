@@ -696,35 +696,40 @@ export default function App() {
       landingPulse=Math.max(0,landingPulse-dt);
       wasAirborne=airborne;
       const landingSquash=THREE.MathUtils.clamp(landingPulse/.18,0,1);
+      const rising=airborne&&jumpVelocity>0,falling=airborne&&jumpVelocity<=0;
       const jumpBlend=airborne?THREE.MathUtils.clamp(Math.abs(jumpVelocity)/6.2,0,1):0;
       const moveAmount=THREE.MathUtils.clamp(horizontalSpeed/topSpeed,0,1);
-      const gaitTarget=THREE.MathUtils.clamp(moveAmount*1.18,0,1);
-      const gaitBlend=THREE.MathUtils.damp(player.userData.gaitBlend??0,gaitTarget,12,dt);
+      const gaitTarget=THREE.MathUtils.clamp(moveAmount*1.12,0,1);
+      const gaitBlend=THREE.MathUtils.damp(player.userData.gaitBlend??0,gaitTarget,8,dt);
       player.userData.gaitBlend=gaitBlend;
-      // Drive the walk cycle by distance travelled, so footsteps stay in sync at every speed.
-      player.userData.gaitPhase=(player.userData.gaitPhase??0)+horizontalSpeed*dt*(sprintingNow?2.05:1.75);
+      // Distance-driven stride with eased cadence and a softer, asymmetric footfall.
+      player.userData.gaitPhase=(player.userData.gaitPhase??0)+horizontalSpeed*dt*(sprintingNow?1.92:1.62);
       const gaitPhase=player.userData.gaitPhase as number;
-      const stride=Math.sin(gaitPhase*2.0)*.52*gaitBlend;
-      const counterStride=Math.sin(gaitPhase*2.0+Math.PI)*.52*gaitBlend;
+      const cycle=gaitPhase*2.0;
+      const stride=Math.sin(cycle)*.46*gaitBlend;
+      const counterStride=Math.sin(cycle+Math.PI)*.46*gaitBlend;
+      const stepLift=Math.max(0,Math.sin(cycle))*Math.max(0,Math.cos(cycle))*.10*gaitBlend;
       if(!climbState){
         (player.userData.legs as THREE.Group[]).forEach((leg,i)=>{
           const walkPose=i===0?stride:counterStride;
-          leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,walkPose-jumpBlend*.24,16,dt);
+          leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,walkPose+(rising?-.18:falling?.16:0)-jumpBlend*.12,11,dt);
         });
         (player.userData.arms as THREE.Group[]).forEach((arm,i)=>{
-          const runPose=i===0?counterStride*.78:stride*.78;
-          arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,runPose-jumpBlend*.48,14,dt);
-          arm.rotation.z=THREE.MathUtils.damp(arm.rotation.z,0,12,dt);
+          const runPose=i===0?counterStride*.72:stride*.72;
+          const airbornePose=rising?-.42:falling?.24:0;
+          arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,runPose+airbornePose,10,dt);
+          arm.rotation.z=THREE.MathUtils.damp(arm.rotation.z,(i===0?1:-1)*(sprintingNow?.035:.018)*gaitBlend,9,dt);
         });
-        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045+landingSquash*.12,12,dt);
+        const lean=-gaitBlend*(sprintingNow?.105:.045)+(rising?-.10:falling?.12:0)+landingSquash*.15;
+        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,lean,9,dt);
       }
-      const footfall=Math.abs(Math.sin(gaitPhase*2.0))*gaitBlend;
-      const bodyBob=footfall*(sprintingNow ? .055 : .032);
-      torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.12-landingSquash*.13,16,dt);
-      torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1+landingSquash*.055,16,dt);
-      torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.055,16,dt);
-      if(!climbState)torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
-      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(gaitPhase*2)*.018*gaitBlend,10,dt);
+      const footfall=Math.pow(Math.max(0,Math.sin(cycle)),1.4)*gaitBlend;
+      const bodyBob=footfall*(sprintingNow?.045:.022);
+      torso.position.y=THREE.MathUtils.damp(torso.position.y,bodyBob+stepLift*.35-landingSquash*.035,10,dt);
+      torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.35-landingSquash*.12,12,dt);
+      torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1+landingSquash*.045,12,dt);
+      torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.045,12,dt);
+      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(cycle)*.014*gaitBlend+(falling?.035:0),8,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
       wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}});
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
