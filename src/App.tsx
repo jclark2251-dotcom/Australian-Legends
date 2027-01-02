@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import * as THREE from 'three';
+import { loadCreatureAssets, updateCreatureAssetAnimation } from './assetPipeline';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
@@ -770,6 +771,8 @@ export default function App() {
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
     let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,jumpBuffer=0,coyoteTime=0,landingPulse=0,wasAirborne=false,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0,climbPromptElapsed=0;
+    // Optional original GLB assets upgrade individual species at runtime; the detailed procedural model remains the instant fallback.
+    void loadCreatureAssets(wildEntities,()=>active).catch(error=>console.warn('Creature asset pipeline unavailable; using procedural models.',error));
     let climbState:{fromX:number;fromZ:number;fromY:number;toX:number;toZ:number;toY:number;progress:number}|null=null;
     let climbPromptVisible=false;
     const activePointers=new Map<number,{x:number;y:number}>();
@@ -1114,6 +1117,7 @@ export default function App() {
         entity.group.position.y=entityGround+Math.abs(stride)*idleBob;
         entity.group.rotation.z=THREE.MathUtils.damp(entity.group.rotation.z,moving?Math.sin(elapsed*7+entity.phase)*.045:Math.sin(elapsed*1.2+entity.phase)*.018,5,dt);
         const creatureMotion=entity.group.userData.motion as {tails:THREE.Object3D[];wings:THREE.Object3D[];fins:THREE.Object3D[];heads:THREE.Object3D[];mandibles:THREE.Object3D[]}|undefined;
+        updateCreatureAssetAnimation(entity.group,moving,dt);
         if(creatureMotion){const pace=moving?1:.42;creatureMotion.tails.forEach((part,i)=>{part.rotation.x=THREE.MathUtils.damp(part.rotation.x,Math.sin(elapsed*(moving?5.4:1.7)+entity.phase+i)*(.13*pace),5,dt);part.rotation.z=THREE.MathUtils.damp(part.rotation.z,Math.sin(elapsed*1.3+entity.phase)*.045,4,dt);});creatureMotion.wings.forEach((part,i)=>{const side=i%2===0?1:-1;part.rotation.x=THREE.MathUtils.damp(part.rotation.x,Math.sin(elapsed*(moving?7.2:1.25)+entity.phase)*(.09*pace),4,dt);part.rotation.z=THREE.MathUtils.damp(part.rotation.z,side*-.16+Math.sin(elapsed*1.1+entity.phase)*.035,4,dt);});creatureMotion.fins.forEach((part,i)=>{part.rotation.z=THREE.MathUtils.damp(part.rotation.z,Math.sin(elapsed*2.8+entity.phase+i)*.12+(i===0?-.3:.3),5,dt);});creatureMotion.heads.forEach(part=>{part.rotation.x=THREE.MathUtils.damp(part.rotation.x,Math.sin(elapsed*1.55+entity.phase)*.035+(moving?-.025:0),4,dt);part.rotation.y=THREE.MathUtils.damp(part.rotation.y,Math.sin(elapsed*.72+entity.phase)*.045,3,dt);});creatureMotion.mandibles.forEach((part,i)=>{part.rotation.y=THREE.MathUtils.damp(part.rotation.y,Math.sin(elapsed*1.7+entity.phase+i*.7)*.025,3,dt);});}
         const breath=1+Math.sin(elapsed*2.4+entity.phase)*.012;
         entity.group.scale.y=THREE.MathUtils.damp(entity.group.scale.y,(entity.group.userData.baseScaleY??1)*breath*(moving?1+Math.abs(stride)*.018:1),5,dt);
