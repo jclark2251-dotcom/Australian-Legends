@@ -9,7 +9,7 @@ type CreatureAssetEntry = {
   heightVariation?: number;
   yOffset?: number;
   groundToFloor?: boolean;
-  animationProfile?: 'quadruped' | 'static';
+  animationProfile?: 'quadruped' | 'biped' | 'static';
   animations?: Record<string, string>;
 };
 type CreatureManifest = {
@@ -19,7 +19,7 @@ type CreatureManifest = {
 type RigPart = {
   bone: THREE.Bone;
   base: THREE.Quaternion;
-  role: 'thigh' | 'leg' | 'foot' | 'tail' | 'spine' | 'head';
+  role: 'thigh' | 'leg' | 'foot' | 'arm' | 'forearm' | 'hand' | 'tail' | 'spine' | 'head';
   side: number;
   segment: number;
 };
@@ -32,7 +32,7 @@ type CreatureAnimationState = {
   elapsed: number;
   baseY: number;
   baseRotation: THREE.Euler;
-  profile: 'quadruped' | 'static';
+  profile: 'quadruped' | 'biped' | 'static';
 };
 
 const loader = new GLTFLoader();
@@ -82,6 +82,9 @@ function buildRig(model: THREE.Group): RigPart[] {
     if (/^(l|r)?thigh/.test(name)) role = 'thigh';
     else if (/^(l|r)?(leg|shin)/.test(name)) role = 'leg';
     else if (/^(l|r)?(foot|toe)/.test(name)) role = 'foot';
+    else if (/^(l|r)?(upperarm|arm)/.test(name)) role = 'arm';
+    else if (/^(l|r)?(forearm|lowerarm)/.test(name)) role = 'forearm';
+    else if (/^(l|r)?(hand|finger)/.test(name)) role = 'hand';
     else if (/^tail[0-9]*/.test(name)) role = 'tail';
     else if (/^spine[0-9]*/.test(name) || name === 'waist') role = 'spine';
     else if (name.startsWith('head')) role = 'head';
@@ -175,26 +178,31 @@ export function updateCreatureAssetAnimation(group: THREE.Group, moving: boolean
   state.mixer.update(dt);
   state.elapsed += dt;
 
-  // The uploaded Sandshrew/Sandslash assets have real skin joints but no baked clips.
-  // Animate their legs, feet, spine and segmented tails instead of bobbing the whole creature.
-  if (!keys.length && state.profile === 'quadruped' && state.rig.length) {
+  // Drive the imported skeleton itself. Sandslash's rig uses L/R thigh, leg,
+  // foot, arm and forearm joints; the limb swing is counter-phased left/right.
+  if (!keys.length && state.profile !== 'static' && state.rig.length) {
     const t = state.elapsed;
-    const cycle = t * (moving ? 8.2 : 1.25);
+    const cycle = t * (moving ? 7.4 : 1.15);
     state.rig.forEach(part => {
+      const sidePhase = part.side < 0 ? Math.PI : 0;
       let angle = 0;
-      if (part.role === 'thigh') angle = moving ? Math.sin(cycle + part.side * Math.PI) * 0.34 : Math.sin(cycle + part.side) * 0.018;
-      if (part.role === 'leg') angle = moving ? Math.max(0, Math.sin(cycle + part.side * Math.PI + 0.7)) * 0.28 : 0;
-      if (part.role === 'foot') angle = moving ? -Math.sin(cycle + part.side * Math.PI + 0.9) * 0.13 : 0;
+      if (part.role === 'thigh') angle = moving ? Math.sin(cycle + sidePhase) * 0.42 : Math.sin(t * 1.2 + sidePhase) * 0.012;
+      if (part.role === 'leg') angle = moving ? Math.max(0, -Math.sin(cycle + sidePhase + 0.45)) * 0.48 : 0;
+      if (part.role === 'foot') angle = moving ? Math.sin(cycle + sidePhase + 0.9) * 0.18 : 0;
+      if (part.role === 'arm') angle = moving ? -Math.sin(cycle + sidePhase) * 0.3 : Math.sin(t * 1.1 + sidePhase) * 0.012;
+      if (part.role === 'forearm') angle = moving ? Math.max(0, Math.sin(cycle + sidePhase + 0.4)) * 0.18 : 0;
+      if (part.role === 'hand') angle = moving ? -Math.sin(cycle + sidePhase + 0.7) * 0.08 : 0;
       if (part.role === 'tail') angle = moving
-        ? Math.sin(cycle * 0.48 - part.segment * 0.65) * (0.13 / Math.max(1, part.segment * 0.7))
-        : Math.sin(t * 1.5 - part.segment * 0.55) * 0.035;
-      if (part.role === 'spine') angle = moving ? Math.sin(cycle * 2) * 0.025 : Math.sin(t * 1.1) * 0.008;
-      if (part.role === 'head') angle = moving ? -Math.sin(cycle * 2) * 0.025 : Math.sin(t * 0.85) * 0.012;
+        ? Math.sin(cycle * 0.48 - part.segment * 0.65) * (0.11 / Math.max(1, part.segment * 0.7))
+        : Math.sin(t * 1.5 - part.segment * 0.55) * 0.025;
+      if (part.role === 'spine') angle = moving ? Math.sin(cycle * 2) * 0.008 : 0;
+      if (part.role === 'head') angle = moving ? -Math.sin(cycle * 2) * 0.012 : 0;
       const axis = part.role === 'tail' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
       const offset = new THREE.Quaternion().setFromAxisAngle(axis, angle);
       part.bone.quaternion.copy(part.base).multiply(offset);
     });
-    state.model.position.y = state.baseY + (moving ? Math.abs(Math.sin(cycle * 2)) * 0.008 : 0);
+    state.model.position.y = state.baseY;
+    state.model.rotation.copy(state.baseRotation);
     return;
   }
 
