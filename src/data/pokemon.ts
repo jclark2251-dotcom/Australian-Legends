@@ -1,11 +1,11 @@
 export type PokemonType='Normal'|'Fire'|'Water'|'Electric'|'Grass'|'Ice'|'Fighting'|'Poison'|'Ground'|'Flying'|'Psychic'|'Bug'|'Rock'|'Ghost'|'Dragon'|'Dark'|'Steel'|'Fairy'|'Original';
-export type MoveData={name:string;type:PokemonType;power:number;category:'Physical'|'Special'|'Status';cooldown:number;description:string};
+export type MoveData={name:string;type:PokemonType;power:number;category:'Physical'|'Special'|'Status';cooldown:number;description:string;accuracy?:number};
 export type SpeciesData={name:string;types:PokemonType[];abilities:string[];hiddenAbility?:string;moves:MoveData[];learnset?:{name:string;level:number}[];evolution?:{name:string;level:number};habitat:string};
 export type StatName='hp'|'attack'|'defense'|'specialAttack'|'specialDefense'|'speed';
 export type StatValues=Record<StatName,number>;
 export type StatusCondition='none'|'poison'|'burn'|'paralysis'|'sleep'|'freeze'|'confusion';
 export type NatureName='Hardy'|'Lonely'|'Brave'|'Adamant'|'Naughty'|'Bold'|'Docile'|'Relaxed'|'Impish'|'Lax'|'Timid'|'Hasty'|'Serious'|'Jolly'|'Naive'|'Modest'|'Mild'|'Quiet'|'Bashful'|'Rash'|'Calm'|'Gentle'|'Sassy'|'Careful'|'Quirky';
-export type PartyMember={name:string;level:number;xp:number;hp:number;maxHp:number;ability:string;moves:string[];id?:string;ivs?:StatValues;evs?:StatValues;nature?:NatureName;status?:StatusCondition;heldItem?:string;shiny?:boolean};
+export type PartyMember={name:string;level:number;xp:number;totalXp?:number;hp:number;maxHp:number;ability:string;moves:string[];id?:string;ivs?:StatValues;evs?:StatValues;nature?:NatureName;status?:StatusCondition;heldItem?:string;shiny?:boolean};
 const move=(name:string,type:PokemonType,power:number,category:'Physical'|'Special'|'Status',cooldown:number,description:string):MoveData=>({name,type,power,category,cooldown,description});
 export const MOVE_DATA:Record<string,MoveData>=Object.fromEntries([
  move('Tackle','Normal',40,'Physical',2.8,'A physical charge.'),
@@ -78,7 +78,7 @@ export const TYPE_EFFECTIVENESS:Record<string,Record<string,number>>={
 };
 export const typeMultiplier=(attack:PokemonType,defenders:PokemonType[])=>defenders.reduce((total,type)=>total*(TYPE_EFFECTIVENESS[attack]?.[type]??1),1);
 export const getMovesForLevel=(name:string,level:number):MoveData[]=>{const species=SPECIES_DATA[name]??SPECIES_DATA.Wattlekit;const learned=species.learnset?species.learnset.filter(entry=>entry.level<=level).map(entry=>MOVE_DATA[entry.name]).filter(Boolean):species.moves;return learned.slice(-4);};
-export const createPartyMember=(name:string,level=3):PartyMember=>{const species=SPECIES_DATA[name]??SPECIES_DATA.Wattlekit;const values=createIndividualValues();const member:PartyMember={name,level,xp:0,hp:1,maxHp:1,ability:species.abilities[0],moves:getMovesForLevel(name,level).map(entry=>entry.name),...values,status:'none'};const stats=calculateStats(member);return {...member,maxHp:stats.hp,hp:stats.hp};};
+export const createPartyMember=(name:string,level=3):PartyMember=>{const species=SPECIES_DATA[name]??SPECIES_DATA.Wattlekit;const values=createIndividualValues();const member:PartyMember={name,level,xp:0,totalXp:experienceForLevel(level),hp:1,maxHp:1,ability:species.abilities[0],moves:getMovesForLevel(name,level).map(entry=>entry.name),...values,status:'none'};const stats=calculateStats(member);return {...member,maxHp:stats.hp,hp:stats.hp};};
 export const evolveMember=(member:PartyMember):PartyMember=>{const species=SPECIES_DATA[member.name];if(!species?.evolution||member.level<species.evolution.level)return member;const next={...ensureIndividualData(member),name:species.evolution.name,ability:(SPECIES_DATA[species.evolution.name]?.abilities[0]??member.ability),moves:getMovesForLevel(species.evolution.name,member.level).map(move=>move.name)};const stats=calculateStats(next);return {...next,maxHp:stats.hp,hp:Math.min(stats.hp,member.hp+(stats.hp-member.maxHp))};};
 
 
@@ -107,7 +107,7 @@ const NATURE_MODIFIERS:Partial<Record<NatureName,{up:StatName;down:StatName}>>={
 const randomId=()=>typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():'mon-'+Math.random().toString(36).slice(2,12);
 export const createIndividualValues=()=>({ivs:{hp:rand31(),attack:rand31(),defense:rand31(),specialAttack:rand31(),specialDefense:rand31(),speed:rand31()} as StatValues,evs:{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0} as StatValues,nature:NATURES[Math.floor(Math.random()*NATURES.length)],id:randomId()});
 function rand31(){return Math.floor(Math.random()*32);}
-export const ensureIndividualData=(member:PartyMember):PartyMember=>{if(member.ivs&&member.evs&&member.nature&&member.id)return member;const generated=createIndividualValues();const next={...member,...generated,status:member.status??'none'};const stats=calculateStats(next);const ratio=member.maxHp>0?member.hp/member.maxHp:1;return {...next,maxHp:stats.hp,hp:Math.max(0,Math.min(stats.hp,Math.round(stats.hp*ratio)))};};
+export const ensureIndividualData=(member:PartyMember):PartyMember=>{const totalXp=member.totalXp??experienceForLevel(member.level)+member.xp;if(member.ivs&&member.evs&&member.nature&&member.id)return {...member,totalXp};const generated=createIndividualValues();const next={...member,...generated,totalXp,status:member.status??'none'};const stats=calculateStats(next);const ratio=member.maxHp>0?member.hp/member.maxHp:1;return {...next,maxHp:stats.hp,hp:Math.max(0,Math.min(stats.hp,Math.round(stats.hp*ratio)))};};
 export const calculateStats=(member:PartyMember):StatValues=>{
  const base=BASE_STATS[member.name]??BASE_STATS.Wattlekit,ivs=member.ivs??{hp:15,attack:15,defense:15,specialAttack:15,specialDefense:15,speed:15},evs=member.evs??{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0},nature=member.nature??'Hardy',modifier=NATURE_MODIFIERS[nature];
  const result={} as StatValues;
@@ -120,13 +120,15 @@ export const awardEffortValues=(member:PartyMember,defeatedSpecies:string):Party
  Object.entries(earned).forEach(([key,value])=>{const stat=key as StatName;const amount=Math.min(value??0,Math.max(0,252-evs[stat]),Math.max(0,510-total));evs[stat]+=amount;total+=amount;});
  return {...member,evs};
 };
-export const experienceForLevel=(level:number)=>Math.pow(level,3);
+export const experienceForLevel=(level:number)=>Math.pow(Math.max(1,Math.min(100,level)),3);
 export const experienceToNextLevel=(level:number)=>Math.max(0,experienceForLevel(Math.min(100,level+1))-experienceForLevel(level));
+export const experienceProgress=(member:PartyMember)=>{const current=member.totalXp??experienceForLevel(member.level)+member.xp;const start=experienceForLevel(member.level);const needed=experienceToNextLevel(member.level);return {current,totalForLevel:needed,progress:Math.max(0,Math.min(100,needed?((current-start)/needed)*100:100)),remaining:Math.max(0,experienceForLevel(Math.min(100,member.level+1))-current)};};
 
 
 export const SPECIES_CATCH_RATE:Record<string,number>={Wattlekit:180,Dustimp:140,Sandile:180,Krokorok:90,Krookodile:45,Trapinch:255,Vibrava:120,Flygon:45,Cacnea:190,Cacturne:60,Kangaskhan:45};
 export type CaptureBall='Poke Ball'|'Great Ball'|'Ultra Ball'|'Dusk Ball';
 export const CAPTURE_BALLS:CaptureBall[]=['Poke Ball','Great Ball','Ultra Ball','Dusk Ball'];
+export const STAT_STAGE_MULTIPLIER=(stage:number)=>stage>=0?(3+Math.min(6,stage))/3:3/(3+Math.max(-6,stage));
 export const BALL_MULTIPLIER:Record<CaptureBall,number>={'Poke Ball':1,'Great Ball':1.5,'Ultra Ball':2,'Dusk Ball':2.5};
 export const calculateCaptureChance=(name:string,currentHp:number,maxHp:number,ball:CaptureBall='Poke Ball',status:StatusCondition='none',alpha=false)=>{
  const catchRate=SPECIES_CATCH_RATE[name]??120;
