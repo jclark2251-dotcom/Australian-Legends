@@ -228,7 +228,7 @@ export default function App() {
           shelf.rotation.set(.06*Math.sin(seed),seed*.41,.09*side);
         }
       }
-      rockColliders.push({x,z,radius:size*.78,topY:base+size*.48});
+      rockColliders.push({x,z,radius:size*.82,topY:base+size*.56});
       return group;
     };
     // Distant escarpment silhouettes use broad, broken, stratified formations.
@@ -634,8 +634,38 @@ export default function App() {
         }
       }
       if(blockedByRock){
-        player.position.x=previousX;player.position.z=previousZ;
-        velocity.x=0;velocity.z=0;
+        // Resolve the blocking axis independently so the explorer can slide around
+        // outcrop edges instead of becoming pinned against a circular collider.
+        const tryAxis=(x:number,z:number)=>{
+          for(const rock of rockColliders){
+            const dx=x-rock.x,dz=z-rock.z,distance=Math.hypot(dx,dz);
+            if(distance>=rock.radius)continue;
+            const rise=rock.topY-groundY;
+            const alreadyAbove=player.position.y>=rock.topY-.2;
+            if(rise>.65&&!alreadyAbove)return false;
+          }
+          return true;
+        };
+        const canKeepX=tryAxis(player.position.x,previousZ);
+        const canKeepZ=tryAxis(previousX,player.position.z);
+        if(canKeepX){player.position.z=previousZ;velocity.z=0;}
+        else if(canKeepZ){player.position.x=previousX;velocity.x=0;}
+        else{
+          // If numerical overlap leaves the player inside a rock, push them to
+          // the nearest safe edge rather than leaving them trapped in the mesh.
+          let nearest:{x:number;z:number;distance:number;radius:number}|null=null;
+          for(const rock of rockColliders){
+            const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
+            if(distance<rock.radius&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,radius:rock.radius};
+          }
+          if(nearest){
+            const dx=player.position.x-nearest.x,dz=player.position.z-nearest.z;
+            const length=Math.max(.001,Math.hypot(dx,dz));
+            player.position.x=nearest.x+dx/length*(nearest.radius+.12);
+            player.position.z=nearest.z+dz/length*(nearest.radius+.12);
+          }else{player.position.x=previousX;player.position.z=previousZ;}
+          velocity.x=0;velocity.z=0;
+        }
       }
       const grounded=player.position.y<=groundY+.055&&jumpVelocity<=0;
       coyoteTime=grounded ? .13 : Math.max(0,coyoteTime-dt);
