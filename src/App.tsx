@@ -675,6 +675,23 @@ export default function App() {
     });
     wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,level:entity.level,rarity:entity.rarity,alpha:entity.alpha,shiny:entity.shiny,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));
     wildEntities.forEach(entity=>{entity.group.visible=true;entity.marker.visible=true;});
+    // Lightweight ambient motes add scale and atmosphere without textures or external assets.
+    // They follow the player so the effect remains local and inexpensive on mobile GPUs.
+    const moteCount=tropical?72:54;
+    const motePositions=new Float32Array(moteCount*3);
+    const moteDrift=new Float32Array(moteCount*3);
+    for(let i=0;i<moteCount;i++){
+      motePositions[i*3]=(worldRandom()-.5)*34;
+      motePositions[i*3+1]=.4+worldRandom()*7;
+      motePositions[i*3+2]=(worldRandom()-.5)*34;
+      moteDrift[i*3]=(worldRandom()-.5)*.12;
+      moteDrift[i*3+1]=.08+worldRandom()*.16;
+      moteDrift[i*3+2]=(worldRandom()-.5)*.12;
+    }
+    const moteGeometry=new THREE.BufferGeometry();
+    moteGeometry.setAttribute('position',new THREE.BufferAttribute(motePositions,3));
+    const moteMaterial=new THREE.PointsMaterial({color:tropical?'#c8e6a0':'#f3d29a',size:tropical?.095:.075,transparent:true,opacity:tropical?.48:.34,depthWrite:false,sizeAttenuation:true});
+    const ambientMotes=new THREE.Points(moteGeometry,moteMaterial);ambientMotes.frustumCulled=false;scene.add(ambientMotes);
     caughtRef.current=team.includes('Wattlekit');
 
     // Stylised outback explorer: rounded proportions, layered soft shapes and a readable silhouette.
@@ -1013,6 +1030,18 @@ export default function App() {
       torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.045,12,dt);
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(cycle)*.014*gaitBlend+(falling?.035:0),8,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
+      const moteAttribute=moteGeometry.attributes.position as THREE.BufferAttribute;
+      for(let i=0;i<moteCount;i++){
+        let x=moteAttribute.getX(i)+moteDrift[i*3]*dt+(player.position.x-moteAttribute.getX(i))*0;
+        let y=moteAttribute.getY(i)+moteDrift[i*3+1]*dt;
+        let z=moteAttribute.getZ(i)+moteDrift[i*3+2]*dt;
+        const px=player.position.x, pz=player.position.z;
+        if(y>7.8){y=.35; x=(worldRandom()-.5)*34; z=(worldRandom()-.5)*34;}
+        if(Math.abs(x-px)>20)x=px+(worldRandom()-.5)*34;
+        if(Math.abs(z-pz)>20)z=pz+(worldRandom()-.5)*34;
+        moteAttribute.setXYZ(i,x,y,z);
+      }
+      moteAttribute.needsUpdate=true;
       wildEntities.forEach((entity,index)=>{
         const conditions=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current);
         const available=conditions.some(entry=>entry.species===entity.name);
@@ -1025,13 +1054,26 @@ export default function App() {
           entity.target.set(entity.name==='Wailmer'?waterX+(Math.random()-.5)*radius*2:THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*radius*2,-27,27),0,entity.name==='Wailmer'?waterZ+(Math.random()-.5)*radius*2:THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*radius*2,-40,20));
           entity.nextWander=elapsed+interval;
         }
+        const playerDistance=entity.group.position.distanceTo(player.position);
+        // Wild creatures react to the explorer rather than wandering like floating props.
+        if(playerDistance<5.2&&(entity.behaviour==='forage'||entity.behaviour==='burrow'||entity.behaviour==='flock')){
+          const away=entity.group.position.clone().sub(player.position);away.y=0;
+          if(away.lengthSq()>.01){away.normalize();entity.target.copy(entity.group.position).addScaledVector(away,entity.behaviour==='burrow'?4.5:6.5);entity.nextWander=elapsed+(entity.behaviour==='burrow'?4:2.2);}
+        }else if(entity.behaviour==='curious'&&playerDistance>5.5&&playerDistance<13&&elapsed+dt>entity.nextWander){
+          entity.target.copy(player.position);entity.nextWander=elapsed+2.8;
+        }
         const direction=entity.target.clone().sub(entity.group.position);direction.y=0;
-        if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}
+        const moving=direction.length()>.2;
+        if(moving){direction.normalize();const alertBoost=playerDistance<5.2&&(entity.behaviour==='forage'||entity.behaviour==='burrow'||entity.behaviour==='flock')?2.25:1;entity.group.position.addScaledVector(direction,dt*entity.speed*alertBoost);entity.group.rotation.y=THREE.MathUtils.damp(entity.group.rotation.y,Math.atan2(direction.x,direction.z),7,dt);}
         const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);
         const idleBob=entity.behaviour==='burrow'?.012:entity.behaviour==='forage'?.025:.045;
-        entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*idleBob;
+        const stride=moving?Math.sin(elapsed*(entity.behaviour==='burrow'?10:7)+entity.phase):Math.sin(elapsed*1.8+entity.phase);
+        entity.group.position.y=entityGround+Math.abs(stride)*idleBob;
+        entity.group.rotation.z=THREE.MathUtils.damp(entity.group.rotation.z,moving?Math.sin(elapsed*7+entity.phase)*.045:Math.sin(elapsed*1.2+entity.phase)*.018,5,dt);
+        const breath=1+Math.sin(elapsed*2.4+entity.phase)*.012;
+        entity.group.scale.y=THREE.MathUtils.damp(entity.group.scale.y,breath*(moving?1+Math.abs(stride)*.018:1),5,dt);
         entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;
-        if(entity.name==='Wattlekit'){wanderElapsed+=dt;legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}
+        if(entity.name==='Wattlekit'){wanderElapsed+=dt;legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*(entity.group.position.distanceTo(player.position)<8?6:3)+i*Math.PI/2)*.11);head.rotation.x=Math.sin(elapsed*1.7)*.035;head.rotation.y=Math.sin(elapsed*.8)*.045;tail.rotation.x=Math.sin(elapsed*2.1)*.12;body.scale.y=.88+Math.sin(elapsed*2.4)*.018;beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}
       });
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
