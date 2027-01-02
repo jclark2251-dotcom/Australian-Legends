@@ -436,7 +436,7 @@ export default function App() {
     const skin=mat('#bd805d'),shirt=mat('#e5d6b7'),jacket=mat('#35564d'),jacketTrim=mat('#b5a77d'),pants=mat('#665844'),boots=mat('#3a3028'),hatMat=mat('#c9a56d'),pack=mat('#8a5637');
     const softSphere=new THREE.SphereGeometry(1,20,16);
     const torso=mesh(new THREE.CapsuleGeometry(.37,.56,8,16),jacket,player,0,1.13,0);torso.scale.set(1.02,1,.82);
-    const chest=mesh(new THREE.SphereGeometry(.285,20,16),shirt,player,0,1.25,.235);chest.scale.set(.78,.78,.22);
+    const playerChest=mesh(new THREE.SphereGeometry(.285,20,16),shirt,player,0,1.25,.235);playerChest.scale.set(.78,.78,.22);
     const neck=mesh(new THREE.CapsuleGeometry(.105,.12,5,10),skin,player,0,1.65,.015);
     const collar=mesh(new THREE.TorusGeometry(.145,.045,8,24),jacketTrim,player,0,1.57,.02);collar.rotation.x=Math.PI/2;
     const headGroup=new THREE.Group();headGroup.position.set(0,1.91,.025);player.add(headGroup);
