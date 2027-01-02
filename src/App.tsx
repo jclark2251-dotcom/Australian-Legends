@@ -94,6 +94,15 @@ export default function App() {
     const scene=new THREE.Scene();
     scene.background=new THREE.Color('#a9c5c3');
     scene.fog=new THREE.FogExp2('#a9c5c3',0.0085);
+    // A procedural inland sky adds a natural horizon gradient, high thin cloud and warm sun haze.
+    const skyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uTime:{value:0}},vertexShader:'varying vec3 vDirection;void main(){vDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform float uTime;varying vec3 vDirection;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
+      void main(){vec3 d=normalize(vDirection);float h=max(d.y,0.0);vec3 horizon=vec3(.78,.72,.59),zenith=vec3(.20,.43,.57);vec3 col=mix(horizon,zenith,pow(h,.62));
+      float cloudBand=smoothstep(.12,.38,h)*(1.0-smoothstep(.58,.78,h));vec2 p=d.xz*5.5+vec2(uTime*.006,-uTime*.002);float clouds=noise(p)+noise(p*2.1)*.34+noise(p*4.3)*.12;float wisps=smoothstep(.58,.88,clouds)*cloudBand;col=mix(col,vec3(.91,.88,.78),wisps*.34);
+      vec3 sunDir=normalize(vec3(-.52,.67,.48));float sunDot=max(dot(d,sunDir),0.0);float halo=pow(sunDot,18.0)*.24+pow(sunDot,95.0)*.48;col+=vec3(1.0,.73,.43)*halo;
+      float lowerHaze=(1.0-smoothstep(.015,.22,h))*0.10;col=mix(col,vec3(.78,.67,.53),lowerHaze);gl_FragColor=vec4(col,1.0);}`});
+    const skyDome=new THREE.Mesh(new THREE.SphereGeometry(190,32,20),skyMaterial);skyDome.frustumCulled=false;skyDome.renderOrder=-100;scene.add(skyDome);
     const camera=new THREE.PerspectiveCamera(52,host.clientWidth/host.clientHeight,.1,220);
     const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.35));
@@ -238,6 +247,7 @@ export default function App() {
     const bark=mat('#68513e'),barkLight=mat('#92745a');
     const leafMaterial=(colour:string)=>new THREE.MeshPhysicalMaterial({color:colour,roughness:.88,sheen:.32,sheenColor:new THREE.Color('#a9c58b'),sheenRoughness:.78,side:THREE.DoubleSide});
     const leafA=leafMaterial('#536f55'),leafB=leafMaterial('#78906a'),leafC=leafMaterial('#3f604d'),leafD=leafMaterial('#8b966d'),leafE=leafMaterial('#657d61');
+    const swayingTrees:Array<{group:THREE.Group;phase:number;strength:number}>=[];
     for(let i=0;i<54;i++){
       const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
@@ -256,6 +266,7 @@ export default function App() {
           outer.scale.set(1.25,.72,1.05);
         }
       }
+      swayingTrees.push({group:tree,phase:worldRandom()*Math.PI*2,strength:.004+worldRandom()*.006});
     }
 
     // Spinifex, low saltbush, dry grass tufts and small flowering scrub.
@@ -495,7 +506,8 @@ export default function App() {
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
-      const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;hazeUniforms.uTime.value=elapsed;(waterOverlay.material as THREE.ShaderMaterial).uniforms.uTime.value=elapsed;
+      const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;hazeUniforms.uTime.value=elapsed;skyMaterial.uniforms.uTime.value=elapsed;(waterOverlay.material as THREE.ShaderMaterial).uniforms.uTime.value=elapsed;
+      swayingTrees.forEach(({group,phase,strength})=>{group.rotation.z=Math.sin(elapsed*.48+phase)*strength;group.rotation.x=Math.cos(elapsed*.37+phase)*strength*.55;});
       const keyboardX=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
       const keyboardY=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
       const inputX=keyboardX!==0?keyboardX:controls.current.x,inputY=keyboardY!==0?keyboardY:controls.current.y;
