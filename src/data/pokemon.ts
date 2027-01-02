@@ -107,7 +107,7 @@ const NATURE_MODIFIERS:Partial<Record<NatureName,{up:StatName;down:StatName}>>={
 const randomId=()=>typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():'mon-'+Math.random().toString(36).slice(2,12);
 export const createIndividualValues=()=>({ivs:{hp:rand31(),attack:rand31(),defense:rand31(),specialAttack:rand31(),specialDefense:rand31(),speed:rand31()} as StatValues,evs:{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0} as StatValues,nature:NATURES[Math.floor(Math.random()*NATURES.length)],id:randomId()});
 function rand31(){return Math.floor(Math.random()*32);}
-export const ensureIndividualData=(member:PartyMember):PartyMember=>{if(member.ivs&&member.evs&&member.nature&&member.id)return member;const generated=createIndividualValues();return {...member,...generated,status:member.status??'none'};};
+export const ensureIndividualData=(member:PartyMember):PartyMember=>{if(member.ivs&&member.evs&&member.nature&&member.id)return member;const generated=createIndividualValues();const next={...member,...generated,status:member.status??'none'};const stats=calculateStats(next);const ratio=member.maxHp>0?member.hp/member.maxHp:1;return {...next,maxHp:stats.hp,hp:Math.max(0,Math.min(stats.hp,Math.round(stats.hp*ratio)))};};
 export const calculateStats=(member:PartyMember):StatValues=>{
  const base=BASE_STATS[member.name]??BASE_STATS.Wattlekit,ivs=member.ivs??{hp:15,attack:15,defense:15,specialAttack:15,specialDefense:15,speed:15},evs=member.evs??{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0},nature=member.nature??'Hardy',modifier=NATURE_MODIFIERS[nature];
  const result={} as StatValues;
