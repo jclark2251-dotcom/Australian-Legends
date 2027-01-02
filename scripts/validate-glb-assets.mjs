@@ -36,7 +36,7 @@ async function validateManifest() {
         isPinnedPokemonAsset = url.protocol === 'https:' && url.hostname === 'raw.githubusercontent.com' &&
           parts.length === 8 && parts[1] === 'Pokemon-3D-api' && parts[2] === 'assets' &&
           /^[a-f0-9]{40}$/.test(parts[3]) && parts[4] === 'models' && parts[5] === 'opt' &&
-          parts[6] === 'regular' && /^\\d+\\.glb$/.test(parts[7]) && !url.search && !url.hash;
+          parts[6] === 'regular' && /^\d+\.glb$/.test(parts[7]) && !url.search && !url.hash;
       } catch {}
       if (!isLocal && !isPinnedPokemonAsset) {
         errors.push(`public/models/manifest.json: ${category}.${name} must reference a local model or pinned Pokemon-3D-api regular model URL`);
