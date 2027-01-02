@@ -210,7 +210,8 @@ export default function App() {
     // Foreground outcrops also expose simple gameplay collision surfaces.
     // The visual rocks remain procedural, while these stable bounds let the explorer
     // step onto low ledges and land on larger rock tops after jumping.
-    const rockColliders:Array<{x:number;z:number;radius:number;topY:number}>=[];
+    const rockColliders:Array<{x:number;z:number;radius:number;rx:number;rz:number;angle:number;topY:number}>=[];
+    const rockFootprintDistance=(x:number,z:number,rock:{x:number;z:number;rx:number;rz:number;angle:number})=>{const dx=x-rock.x,dz=z-rock.z,c=Math.cos(rock.angle),sn=Math.sin(rock.angle);return Math.hypot((dx*c-dz*sn)/rock.rx,(dx*sn+dz*c)/rock.rz);};
     const makeOutcrop=(x:number,z:number,size:number,seed:number,parent:THREE.Object3D=scene)=>{
       const base=terrainHeightAt(x,z),group=new THREE.Group();group.position.set(x,base,z);group.rotation.y=seed*1.71;parent.add(group);
       const layers=2+Math.floor((seed*7)%3);
@@ -228,7 +229,8 @@ export default function App() {
           shelf.rotation.set(.06*Math.sin(seed),seed*.41,.09*side);
         }
       }
-      rockColliders.push({x,z,radius:size*.82,topY:base+size*.56});
+      const footprintAngle=seed*.63,rx=size*.76*1.12,rz=size*.62*.88;
+      rockColliders.push({x,z,radius:size*.82,rx,rz,angle:footprintAngle,topY:base+size*.56});
       return group;
     };
     // Distant escarpment silhouettes use broad, broken, stratified formations.
@@ -564,7 +566,7 @@ export default function App() {
       // climb control. The short mantle animation moves onto the rock's stable top.
       let climbCandidate:{x:number;z:number;topY:number;radius:number;distance:number}|null=null;
       for(const rock of rockColliders){
-        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
+        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=rockFootprintDistance(player.position.x,player.position.z,rock);
         const rise=rock.topY-groundY;
         if(distance<=rock.radius+1.05&&rise>.65&&rise<=2.15&&player.position.y<rock.topY-.2&&(!climbCandidate||distance<climbCandidate.distance)){
           climbCandidate={...rock,distance};
@@ -621,8 +623,8 @@ export default function App() {
       // that surface as the ground so the character can stand and move there.
       let blockedByRock=false;
       if(!climbingNow)for(const rock of rockColliders){
-        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
-        if(distance>=rock.radius)continue;
+        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=rockFootprintDistance(player.position.x,player.position.z,rock);
+        if(distance>=1)continue;
         const rise=rock.topY-groundY;
         if(rise<=.9&&player.position.y<=rock.topY+.7){
           groundY=Math.max(groundY,rock.topY);
@@ -638,7 +640,7 @@ export default function App() {
         // outcrop edges instead of becoming pinned against a circular collider.
         const tryAxis=(x:number,z:number)=>{
           for(const rock of rockColliders){
-            const dx=x-rock.x,dz=z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
+            const distance=rockFootprintDistance(x,z,rock);
             if(distance>=rock.radius)continue;
             const rise=rock.topY-groundY;
             const alreadyAbove=player.position.y>=rock.topY-.2;
@@ -655,8 +657,8 @@ export default function App() {
           // the nearest safe edge rather than leaving them trapped in the mesh.
           let nearest:{x:number;z:number;distance:number;radius:number}|null=null;
           for(const rock of rockColliders){
-            const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
-            if(distance<rock.radius&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,radius:rock.radius};
+            const distance=rockFootprintDistance(player.position.x,player.position.z,rock);
+            if(distance<1&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,radius:rock.radius};
           }
           if(nearest){
             const dx=player.position.x-nearest.x,dz=player.position.z-nearest.z;
