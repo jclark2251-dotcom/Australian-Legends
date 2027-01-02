@@ -9,7 +9,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
-import { getAvailableEncounters, REGIONAL_ENCOUNTERS, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather, type AustralianRegion } from './data/encounters';
+import { getAvailableEncounters, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather, type AustralianRegion } from './data/encounters';
 import { createPartyMember, ensureIndividualData, calculateStats, calculateCaptureChance, MOVE_DATA, SPECIES_DATA, experienceProgress, type PartyMember, type StatusCondition, type CaptureBall, CAPTURE_BALLS } from './data/pokemon';
 
 type Panel = 'dex' | 'bag' | 'map' | 'party' | null;
@@ -495,7 +495,34 @@ export default function App() {
         sphere(p,c,x-r*.12,y+r*.06,z+r*.48,r*.52,r*.56,r*.18,12);
         sphere(p,'#fff7dc',x-r*.23,y+r*.27,z+r*.61,r*.17,r*.18,r*.1,10);
       });
-      if(name==='Sandile'){
+      if(name==='Cyndaquil'){
+        const gold='#e8bd4e',cream='#f0dfb0',navy='#33465a',flame='#ef6036';
+        sphere(g,gold,0,.72,0,.48,.56,.68,24);sphere(g,cream,0,.49,.39,.37,.27,.35,18);
+        sphere(g,gold,0,1.25,.4,.39,.38,.38,20);sphere(g,cream,0,1.13,.69,.25,.17,.18,16);
+        eyes(g,[-.2,.2],1.31,.72,.055,'#382f28');
+        for(const side of [-1,1]){
+          cone(g,navy,side*.29,1.58,.31,.12,.34,side*.25);
+          motion.limbs.push(capsule(g,gold,side*.34,.3,.17,.095,.22,side*.3));
+          motion.limbs.push(capsule(g,gold,side*.28,.25,-.37,.1,.23,side*.18));
+        }
+        for(let i=0;i<3;i++){const backFlame=cone(g,i===1?'#f6c34b':flame,(i-1)*.22,1.12-i*.035,-.42-i*.16,.18,.46,Math.PI);backFlame.rotation.x=-.22;}
+        const tail=cone(g,gold,0,.55,-.87,.12,.46,Math.PI);tail.rotation.x=Math.PI/2;motion.tails.push(tail);
+      }else if(name==='Sandshrew'||name==='Sandslash'){
+        const sand=name==='Sandshrew'?'#d9ad58':'#bd8d43',light='#f0d59a',dark='#755331',claw='#e7dfc8';
+        sphere(g,sand,0,.73,-.02,.54,.62,.65,24);sphere(g,light,0,.57,.37,.42,.38,.32,20);
+        sphere(g,sand,0,1.24,.36,.39,.38,.38,20);sphere(g,light,0,1.11,.63,.23,.14,.17,16);
+        eyes(g,[-.2,.2],1.31,.68,.055,'#30271e');
+        for(const side of [-1,1]){
+          motion.limbs.push(capsule(g,sand,side*.48,.73,.18,.12,.33,-side*.42));
+          motion.limbs.push(capsule(g,sand,side*.31,.25,-.23,.14,.28,side*.1));
+          for(let clawIndex=0;clawIndex<3;clawIndex++)cone(g,claw,side*(.49+(clawIndex-1)*.075),.48,.39,.035,.16,Math.PI);
+        }
+        for(let row=0;row<3;row++)for(let col=-1;col<=1;col++){
+          const spike=cone(g,name==='Sandslash'?light:dark,col*.24,1.2-row*.13,-.34-row*.19,.09,.27,Math.PI+(col*.16));spike.rotation.x=-.28;
+        }
+        if(name==='Sandslash')for(let i=0;i<5;i++){const angle=(i/5-.5)*1.25;const spike=cone(g,light,Math.sin(angle)*.38,.8,-.72-Math.cos(angle)*.12,.075,.28,angle);spike.rotation.x=-.5;}
+        const tail=sphere(g,sand,0,.62,-.77,.27,.25,.43,16);motion.tails.push(tail);
+      }else if(name==='Sandile'){
         const ochre='#c99b48',gold='#e2bd69',black='#332c25',cream='#e8d6a3',red='#c34e3b';
         // Long, low crocodilian body, heavy jaw, striped back and tapering tail.
         sphere(g,ochre,0,.66,-.02,.48,.43,.88);
