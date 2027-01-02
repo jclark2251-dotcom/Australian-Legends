@@ -95,8 +95,10 @@ export default function App() {
   useEffect(()=>{const timer=window.setInterval(()=>{setGameHour(hour=>(hour+1)%24);},90000);const weatherTimer=window.setInterval(()=>{setWeather(current=>{const options:EncounterWeather[]=['Clear','Overcast','Rain','Dust'];return options[(options.indexOf(current)+1+Math.floor(Math.random()*2))%options.length];});},240000);return()=>{window.clearInterval(timer);window.clearInterval(weatherTimer);};},[]);
 
   useEffect(()=>{
+    // Owning a species must not remove every wild member of that species from the world.
+    // Captures are individual Pokémon; wild populations continue to respawn naturally.
     ownedSpeciesRef.current=team;
-    wildRefs.current.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;if(entity.beacon)entity.beacon.visible=!owned;if(entity.beaconTop)entity.beaconTop.visible=!owned;if(entity.name==='Wattlekit')caughtRef.current=owned;});
+    caughtRef.current=team.includes('Wattlekit');
   },[team]);
 
   useEffect(()=>{
@@ -952,11 +954,10 @@ export default function App() {
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
       wildEntities.forEach((entity,index)=>{
         const conditions=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current);
-        const available=entity.name==='Wattlekit'||conditions.some(entry=>entry.species===entity.name);
+        const available=conditions.some(entry=>entry.species===entity.name);
         entity.available=available;
-        const owned=ownedSpeciesRef.current.includes(entity.name);
-        entity.group.visible=available&&!owned;entity.marker.visible=available&&!owned;
-        if(!available||owned)return;
+        entity.group.visible=available;entity.marker.visible=available;
+        if(!available)return;
         if(elapsed>=entity.nextWander){
           const radius=entity.behaviour==='curious'?1.4:entity.behaviour==='burrow'?2.2:entity.behaviour==='forage'?3.2:entity.behaviour==='patrol'?5.5:8;
           const interval=entity.behaviour==='burrow'?5+Math.random()*4:entity.behaviour==='forage'?3.5+Math.random()*3:2.5+Math.random()*3.5;
@@ -1086,7 +1087,7 @@ export default function App() {
           {party.length>1&&<button className="party-storage-action" onClick={()=>moveToStorage(index)}>SEND TO PASTURE</button>}
         </article>;})}</div>):<div className="collection-list">{collection.filter(member=>!party.some(active=>active.id===member.id)).map(member=><article className="collection-card stored" key={member.id??member.name}><div className="collection-select"><span className="collection-mon-icon">{pokemonArtwork(member.name)?<img src={pokemonArtwork(member.name)!} alt="" loading="lazy"/>:member.name.slice(0,1)}</span><span className="collection-details"><strong>{member.name}</strong><small>Lv. {member.level} · {SPECIES_DATA[member.name]?.types.join(' / ')??'Original'}</small><small>{member.hp}/{member.maxHp} HP · {member.ability}</small><small className="known-moves">{member.moves.join(' · ')}</small></span></div><button className="storage-action add" disabled={party.length>=6} onClick={()=>addFromStorage(member)}>{party.length>=6?'PARTY FULL':'ADD TO PARTY'}</button></article>)}
         </div>}
-      </div>:<div className="map-content"><strong>RED CENTRE</strong><p>Next regions: Tropical North · East Coast · Southern Coast</p></div>}
+      </div>:<div className="map-content"><strong>RED CENTRE · CURRENT EXPEDITION</strong><p>You are exploring the first playable region. Tropical North, Outback, East Coast, Southern Australia, Great Barrier Reef and Tasmania are planned regions, but their explorable environments and travel routes have not been built yet.</p><strong>REGIONAL FIELD GUIDE</strong><p>Open the Pokédex to review the Australian regional species list. The map will gain travel destinations as each region is completed.</p></div>}
     </div>}
   </main>;
 }
