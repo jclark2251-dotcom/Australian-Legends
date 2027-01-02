@@ -210,8 +210,8 @@ export default function App() {
     // Foreground outcrops also expose simple gameplay collision surfaces.
     // The visual rocks remain procedural, while these stable bounds let the explorer
     // step onto low ledges and land on larger rock tops after jumping.
-    const rockColliders:Array<{x:number;z:number;radius:number;rx:number;rz:number;angle:number;topY:number}>=[];
-    const rockFootprintDistance=(x:number,z:number,rock:{x:number;z:number;rx:number;rz:number;angle:number})=>{const dx=x-rock.x,dz=z-rock.z,c=Math.cos(rock.angle),sn=Math.sin(rock.angle);return Math.hypot((dx*c-dz*sn)/rock.rx,(dx*sn+dz*c)/rock.rz);};
+    const rockColliders:Array<{x:number;z:number;radius:number;rx:number;rz:number;angle:number;shapeSeed:number;topY:number}>=[];
+    const rockFootprintDistance=(x:number,z:number,rock:{x:number;z:number;rx:number;rz:number;angle:number;shapeSeed:number})=>{const dx=x-rock.x,dz=z-rock.z,c=Math.cos(rock.angle),sn=Math.sin(rock.angle),lx=dx*c-dz*sn,lz=dx*sn+dz*c,nx=lx/rock.rx,nz=lz/rock.rz,a=Math.atan2(nz,nx),edge=1+Math.sin(a*3+rock.shapeSeed)*.065+Math.cos(a*5-rock.shapeSeed)*.035;return Math.hypot(nx,nz)/edge;};
     const makeOutcrop=(x:number,z:number,size:number,seed:number,parent:THREE.Object3D=scene)=>{
       const base=terrainHeightAt(x,z),group=new THREE.Group();group.position.set(x,base,z);group.rotation.y=seed*1.71;parent.add(group);
       const layers=2+Math.floor((seed*7)%3);
@@ -230,7 +230,7 @@ export default function App() {
         }
       }
       const footprintAngle=seed*.63,rx=size*.76*1.12,rz=size*.62*.88;
-      rockColliders.push({x,z,radius:size*.82,rx,rz,angle:footprintAngle,topY:base+size*.56});
+      rockColliders.push({x,z,radius:size*.82,rx,rz,angle:footprintAngle,shapeSeed:seed,topY:base+size*.56});
       return group;
     };
     // Distant escarpment silhouettes use broad, broken, stratified formations.
@@ -655,10 +655,10 @@ export default function App() {
         else{
           // If numerical overlap leaves the player inside a rock, push them to
           // the nearest safe edge rather than leaving them trapped in the mesh.
-          let nearest:{x:number;z:number;distance:number;rx:number;rz:number;angle:number}|null=null;
+          let nearest:{x:number;z:number;distance:number;rx:number;rz:number;angle:number;shapeSeed:number}|null=null;
           for(const rock of rockColliders){
             const distance=rockFootprintDistance(player.position.x,player.position.z,rock);
-            if(distance<1&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,rx:rock.rx,rz:rock.rz,angle:rock.angle};
+            if(distance<1&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,rx:rock.rx,rz:rock.rz,angle:rock.angle,shapeSeed:rock.shapeSeed};
           }
           if(nearest){
             const dx=player.position.x-nearest.x,dz=player.position.z-nearest.z,c=Math.cos(nearest.angle),sn=Math.sin(nearest.angle);
