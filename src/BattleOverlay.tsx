@@ -17,7 +17,7 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
  const [dodging,setDodging]=useState(false);
  const [message,setMessage]=useState((enemyAlpha?'An ALPHA ':'A wild ')+enemyName+' appeared! Choose a move.');
  const [finished,setFinished]=useState<Result|null>(null);
- const dodgeRef=useRef(false),guardRef=useRef(false),enemyRef=useRef(100),tickRef=useRef(0),attackDownRef=useRef(initialParty[initialIndex]?.ability==='Intimidate'),enemyDefenseDownRef=useRef(false),enemyAccuracyDownRef=useRef(false),playerAttackDownRef=useRef(false);
+ const dodgeRef=useRef(false),guardRef=useRef(false),enemyRef=useRef(100),tickRef=useRef(0),attackDownRef=useRef(initialParty[initialIndex]?.ability==='Intimidate'),enemyDefenseDownRef=useRef(false),enemyAccuracyDownRef=useRef(false),playerAttackDownRef=useRef(false),criticalRef=useRef(false),enemyFlinchRef=useRef(false);
  const active=party[activeIndex]??party[0]??createPartyMember('Wattlekit');
  const playerSpecies=SPECIES_DATA[active.name]??SPECIES_DATA.Wattlekit;
  const playerStats=calculateStats(active);
@@ -31,6 +31,10 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
   setCooldowns(old=>Object.fromEntries(Object.entries(old).map(([name,value])=>[name,Math.max(0,value-.1)])));
   tickRef.current+=.1;const next=4.2-(tickRef.current%4.2);setClock(next);setWarning(next<=1.25);
   if(next<=.12){
+   if(enemyStatus==='sleep'||enemyStatus==='freeze'){setMessage(enemyName+(enemyStatus==='sleep'?' is asleep!':' is frozen solid!'));if(enemyStatus==='sleep'&&Math.random()<.34)setEnemyStatus('none');return;}
+   if(enemyStatus==='paralysis'&&Math.random()<.25){setMessage(enemyName+' is paralysed and cannot attack!');return;}
+   if(enemyStatus==='poison'||enemyStatus==='burn'){enemyRef.current=Math.max(0,enemyRef.current-(enemyStatus==='poison'?8:6));setEnemyHp(enemyRef.current);if(enemyRef.current<=0){setFinished('win');setMessage(enemyName+' was defeated by its status condition!');return;}}
+   if(enemyFlinchRef.current){enemyFlinchRef.current=false;setMessage(enemyName+' flinched and could not attack!');return;}
    if(playerStatus==='sleep'||playerStatus==='freeze'){setMessage(active.name+(playerStatus==='sleep'?' is asleep and cannot move!':' is frozen solid!'));if(playerStatus==='sleep'&&Math.random()<.34){setPlayerStatus('none');updateActive({status:'none'});}return;}
    if(playerStatus==='paralysis'&&Math.random()<.25){setMessage(active.name+' is paralysed and cannot move!');return;}
    if(playerStatus==='poison'||playerStatus==='burn'){const chip=Math.max(1,Math.floor(active.maxHp*(playerStatus==='poison'?.08:.06)));updateActive({hp:Math.max(0,active.hp-chip)});setMessage(active.name+' is hurt by '+playerStatus+'!');}
@@ -43,27 +47,28 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
    else if(damage===0&&enemyAccuracyDownRef.current)setMessage(enemyName+' missed after its accuracy was reduced.');
    else if(active.ability==='Water Absorb'&&enemyMove.type==='Water'){damage=0;absorbHeal=Math.round(active.maxHp*.25);setMessage('Water Absorb restored '+active.name+'’s HP!');}
    else setMessage(enemyName+' used '+enemyMove.name+'.');
+   if(enemyMove.name==='Poison Sting'&&Math.random()<.3&&playerStatus==='none'){setPlayerStatus('poison');updateActive({status:'poison'});setMessage(active.name+' was poisoned!');}else if(enemyMove.name==='Ember'&&Math.random()<.1&&playerStatus==='none'){setPlayerStatus('burn');updateActive({status:'burn'});setMessage(active.name+' was burned!');}else updateActive({status:playerStatus});
    const nextHp=Math.min(active.maxHp,Math.max(0,active.hp-damage)+absorbHeal);updateActive({hp:nextHp,status:playerStatus});
    if(nextHp<=0){const remaining=party.filter((member,index)=>index!==activeIndex&&member.hp>0);if(remaining.length){const nextIndex=party.findIndex((member,index)=>index!==activeIndex&&member.hp>0);setActiveIndex(nextIndex);setMessage(active.name+' is unable to battle. Go, '+party[nextIndex].name+'!');}else setFinished('lost');}
   }
- },100);return()=>window.clearInterval(timer);},[finished,active,activeIndex,enemySpecies,enemyLevel,enemyAlpha,enemyName,party]);
+ },100);return()=>window.clearInterval(timer);},[finished,active,activeIndex,enemySpecies,enemyLevel,enemyAlpha,enemyName,party,playerStatus,enemyStatus,enemyStats,playerStats]);
  const useMove=(move:MoveData)=>{if(finished||(cooldowns[move.name]??0)>0)return;setCooldowns(old=>({...old,[move.name]:move.cooldown}));if(move.category==='Status'){if(move.name==='Dust Veil')guardRef.current=true;else if(move.name==='Leer'||move.name==='Tail Whip')enemyDefenseDownRef.current=true;else if(move.name==='Sand Attack')enemyAccuracyDownRef.current=true;else if(move.name==='Growl')attackDownRef.current=true;setMessage(active.name+' used '+move.name+'! '+(move.name==='Leer'||move.name==='Tail Whip'?'The target’s Defence fell.':move.name==='Sand Attack'?'The target’s accuracy fell.':move.name==='Growl'?'The target’s Attack fell.':'The next hit will be reduced.'));return;}
   const stab=playerSpecies.types.includes(move.type)?1.5:1;
   let effectiveness=typeMultiplier(move.type,enemySpecies.types);if(active.ability==='Scrappy'&&(move.type==='Normal'||move.type==='Fighting')&&enemySpecies.types.includes('Ghost'))effectiveness=1;
   const hasSecondaryEffect=['Bite','Sand Tomb','Crunch','Poison Sting','Astonish','Headbutt'].includes(move.name);const abilityBoost=active.ability==='Sheer Force'&&hasSecondaryEffect?1.3:1;
-  const attackStat=move.category==='Physical'?playerStats.attack:playerStats.specialAttack;const defenceStat=move.category==='Physical'?enemyStats.defense:enemyStats.specialDefense;const formula=((2*active.level/5+2)*move.power*attackStat/Math.max(1,defenceStat))/50+2;const raw=Math.round(formula*.72*stab*abilityBoost*(playerAttackDownRef.current&&!['Hyper Cutter','Scrappy','Inner Focus'].includes(active.ability)?.8:1)*(enemyDefenseDownRef.current?1.25:1)*(playerStatus==='burn'&&move.category==='Physical'?.5:1));
+  const attackStat=move.category==='Physical'?playerStats.attack:playerStats.specialAttack;const defenceStat=move.category==='Physical'?enemyStats.defense:enemyStats.specialDefense;const formula=((2*active.level/5+2)*move.power*attackStat/Math.max(1,defenceStat))/50+2;const critical=Math.random()<(criticalRef.current?.5:.125);const raw=Math.round(formula*2.4*stab*abilityBoost*(critical?1.5:1)*(playerAttackDownRef.current&&!['Hyper Cutter','Scrappy','Inner Focus'].includes(active.ability)?.8:1)*(enemyDefenseDownRef.current?1.25:1)*(playerStatus==='burn'&&move.category==='Physical'?.5:1));if(critical)criticalRef.current=false;
   const damage=Math.max(effectiveness===0?0:1,Math.round(raw/(enemyAlpha?1.25:1)));
   enemyRef.current=Math.max(0,enemyRef.current-damage);setEnemyHp(enemyRef.current);
   if(move.name==='Poison Sting'&&Math.random()<.3&&enemyStatus==='none')setEnemyStatus('poison');
   if(move.name==='Ember'&&Math.random()<.1&&enemyStatus==='none')setEnemyStatus('burn');
-  if(move.name==='Bite'&&Math.random()<.1&&enemyStatus==='none')setEnemyStatus('paralysis');
+  if(move.name==='Bite'&&Math.random()<.1)enemyFlinchRef.current=true;
   setMessage(active.name+' used '+move.name+'! '+(effectiveness===0?'It had no effect.':effectiveness>1?'It was super effective! ':effectiveness<1?'It was not very effective. ':'')+(damage?' '+damage+' damage.':''));
   if(enemyRef.current<=0){setFinished('win');setMessage(enemyName+' was defeated!');}
  };
  const capture=()=>{if(finished||enemyHp<=0||enemyHp>35||capsules<=0)return;if(onCapture(enemyHp,enemyStatus)){setFinished('capture');setMessage(enemyName+' was caught!');}else setMessage(enemyName+' broke free! It is still weakened.');};
  const dodge=()=>{if(finished)return;dodgeRef.current=true;setDodging(true);setMessage('Dodge ready. Time it before '+enemyName+' attacks.');window.setTimeout(()=>{if(dodgeRef.current){dodgeRef.current=false;setDodging(false);}},1250);};
  const switchPartner=(i:number)=>{if(i===activeIndex||finished||party[i].hp<=0)return;setActiveIndex(i);attackDownRef.current=party[i].ability==='Intimidate';setPlayerStatus(party[i].status??'none');setMessage('Go, '+party[i].name+'! '+(party[i].ability==='Intimidate'?'Intimidate lowered the opponent’s Attack.':'Your partner switched in.'));};
- const close=(result:Result)=>{const xp=result==='win'?xpReward:result==='capture'?Math.round(xpReward*.6):0;const next=party.map((member,index)=>{if(index!==activeIndex||xp===0)return member;const total=member.xp+xp;const levelUps=Math.floor(total/100);const level=member.level+levelUps;const trained=awardEffortValues(member,enemyName);const updated={...trained,level,xp:total%100};const stats=calculateStats(updated);return evolveMember({...updated,maxHp:stats.hp,hp:Math.min(stats.hp,member.hp+Math.max(0,stats.hp-member.maxHp))});});onClose(result,next,xp,activeIndex);};
+ const close=(result:Result)=>{const xp=result==='win'?xpReward:result==='capture'?Math.round(xpReward*.6):0;const next=party.map((member,index)=>{if(index!==activeIndex||xp===0)return member;const total=member.xp+xp;const levelUps=Math.floor(total/100);const level=member.level+levelUps;const trained=result==='win'?awardEffortValues(member,enemyName):member;const updated={...trained,level,xp:total%100};const stats=calculateStats(updated);return evolveMember({...updated,maxHp:stats.hp,hp:Math.min(stats.hp,member.hp+Math.max(0,stats.hp-member.maxHp))});});onClose(result,next,xp,activeIndex);};
  const canRun=enemyAbility!=='Arena Trap';
  return <div className="battle-screen"><div className="battle-arena">
   <div className="battle-topline"><span>{enemyAlpha?'ALPHA ENCOUNTER':'WILD ENCOUNTER'} · {enemyRarity.toUpperCase()} · RED CENTRE</span><button onClick={()=>canRun?close('run'):setMessage('Arena Trap prevents escape!')} aria-label="Leave battle"><X size={20}/></button></div>
