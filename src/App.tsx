@@ -431,31 +431,44 @@ export default function App() {
     variants.forEach((variant,index)=>{const group=creature.clone(true);group.position.set(variant.x,0,variant.z);const alpha=Math.random()<.045;group.scale.setScalar((index===3?1.34:index===1?.82:1.02)*(alpha?1.28:1));group.traverse(object=>{if(object instanceof THREE.Mesh){const source=object.material;const materials=Array.isArray(source)?source.map(material=>material.clone()):source.clone();object.material=materials;if(Array.isArray(materials))materials.forEach(material=>{if('color' in material)(material as THREE.MeshStandardMaterial).color.set(variant.colour);});else if('color' in materials)(materials as THREE.MeshStandardMaterial).color.set(variant.colour);}});scene.add(group);const marker=mesh(new THREE.TorusGeometry(index===3?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:alpha?'#ff744f':index===2?'#a7d58a':'#ffe29a'}),scene,variant.x,.08,variant.z);marker.rotation.x=-Math.PI/2;wildEntities.push({name:variant.name,group,marker,target:new THREE.Vector3(variant.x+(Math.random()-.5)*2,0,variant.z+(Math.random()-.5)*2),speed:variant.speed,phase:index*.9,level:variant.level,rarity:variant.rarity,alpha});});
     wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,level:entity.level,rarity:entity.rarity,alpha:entity.alpha,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});caughtRef.current=team.includes('Wattlekit');
 
-    // Explorer character with layered clothing, face, hat, gloves, boots and field backpack.
+    // Stylised outback explorer: rounded proportions, layered soft shapes and a readable silhouette.
     const player=new THREE.Group();
-    const skin=mat('#bd805d'),shirt=mat('#e0d1b0'),jacket=mat('#344f48'),jacketTrim=mat('#a7a17a'),pants=mat('#5a5142'),boots=mat('#302c27'),hatMat=mat('#c9a56d'),pack=mat('#8a5637');
-    const torso=mesh(new THREE.CapsuleGeometry(.36,.72,8,14),jacket,player,0,1.12,0);torso.scale.set(1,1,.75);
-    mesh(new THREE.SphereGeometry(.23,18,14),skin,player,0,1.86,.02);
-    const neck=mesh(new THREE.CylinderGeometry(.12,.14,.2,12),skin,player,0,1.83,0);
-    const shirtFront=mesh(new THREE.BoxGeometry(.28,.42,.035),shirt,player,0,1.22,.28);
-    const collar=mesh(new THREE.ConeGeometry(.18,.18,4),shirt,player,0,1.63,.28);collar.rotation.x=Math.PI;
-    const headGroup=new THREE.Group();headGroup.position.set(0,1.92,.02);player.add(headGroup);
-    mesh(new THREE.SphereGeometry(.25,22,18),skin,headGroup,0,0,0).scale.set(.9,1.08,.88);
-    const hair=mesh(new THREE.SphereGeometry(.255,18,12),mat('#47352b'),headGroup,0,.13,-.02);hair.scale.set(1,.65,1);
-    for(const x of [-.09,.09])mesh(new THREE.SphereGeometry(.022,8,8),eyeMat,headGroup,x,-.015,.215);
-    const brim=mesh(new THREE.CylinderGeometry(.57,.57,.075,32),hatMat,headGroup,0,.28,0);
-    const crown=mesh(new THREE.CylinderGeometry(.34,.39,.34,20),hatMat,headGroup,0,.47,0);
-    mesh(new THREE.SphereGeometry(.08,12,10),mat('#775334'),headGroup,0,.66,0);
-    // Backpack behind the shoulders.
-    mesh(new THREE.BoxGeometry(.56,.7,.3),pack,player,0,1.23,-.31);
-    mesh(new THREE.BoxGeometry(.42,.16,.32),mat('#b37a4b'),player,0,1.58,-.31);
-    for(const x of [-.48,.48]){
-      const arm=new THREE.Group();arm.position.set(x,1.48,0);player.add(arm);
-      const sleeve=mesh(new THREE.CapsuleGeometry(.14,.5,5,10),jacket,arm,0,-.28,0);sleeve.rotation.z=x*.22;
-      mesh(new THREE.SphereGeometry(.13,12,10),skin,arm,0,-.62,.04);
-      const leg=new THREE.Group();leg.position.set(x*.48,.66,0);player.add(leg);
-      mesh(new THREE.CapsuleGeometry(.16,.5,5,10),pants,leg,0,-.24,0);
-      mesh(new THREE.BoxGeometry(.3,.17,.46),boots,leg,0,-.55,.1);
+    const skin=mat('#bd805d'),shirt=mat('#e5d6b7'),jacket=mat('#35564d'),jacketTrim=mat('#b5a77d'),pants=mat('#665844'),boots=mat('#3a3028'),hatMat=mat('#c9a56d'),pack=mat('#8a5637');
+    const softSphere=new THREE.SphereGeometry(1,20,16);
+    const torso=mesh(new THREE.CapsuleGeometry(.37,.56,8,16),jacket,player,0,1.13,0);torso.scale.set(1.02,1,.82);
+    const chest=mesh(new THREE.SphereGeometry(.285,20,16),shirt,player,0,1.25,.235);chest.scale.set(.78,.78,.22);
+    const neck=mesh(new THREE.CapsuleGeometry(.105,.12,5,10),skin,player,0,1.65,.015);
+    const collar=mesh(new THREE.TorusGeometry(.145,.045,8,24),jacketTrim,player,0,1.57,.02);collar.rotation.x=Math.PI/2;
+    const headGroup=new THREE.Group();headGroup.position.set(0,1.91,.025);player.add(headGroup);
+    const face=mesh(new THREE.SphereGeometry(.305,24,20),skin,headGroup,0,0,0);face.scale.set(.91,1.04,.88);
+    const hairMat=mat('#47352b');
+    const hair=mesh(new THREE.SphereGeometry(.29,20,16),hairMat,headGroup,0,.145,-.045);hair.scale.set(1,.7,.96);
+    for(const x of [-1,1]){
+      const fringe=mesh(new THREE.SphereGeometry(.105,14,12),hairMat,headGroup,x*.16,.12,.205);fringe.scale.set(1,.72,.7);
+      mesh(new THREE.SphereGeometry(.043,12,10),eyeMat,headGroup,x*.095,-.015,.254);
+      mesh(new THREE.SphereGeometry(.012,8,8),mat('#fff1d8'),headGroup,x*.095-.012,-.004,.289);
+      const brow=mesh(new THREE.CapsuleGeometry(.012,.065,3,6),hairMat,headGroup,x*.095,.065,.25);brow.rotation.z=x*-.12;
+      const cheek=mesh(new THREE.SphereGeometry(.045,12,10),mat('#d99579'),headGroup,x*.19,-.105,.21);cheek.scale.set(1,.55,.35);
+    }
+    const nose=mesh(new THREE.SphereGeometry(.035,12,10),skin,headGroup,0,-.075,.275);nose.scale.set(.8,.8,.8);
+    const brim=mesh(new THREE.CylinderGeometry(.48,.5,.075,40),hatMat,headGroup,0,.285,-.005);brim.scale.set(1.08,1,.9);
+    const crown=mesh(new THREE.CapsuleGeometry(.245,.18,6,16),hatMat,headGroup,0,.46,-.015);crown.scale.set(1,.92,.9);
+    const hatBand=mesh(new THREE.TorusGeometry(.25,.025,8,28),mat('#79543a'),headGroup,0,.405,0);hatBand.scale.set(1,.9,.9);
+    // Soft, rounded field pack with curved side straps and a front utility pocket.
+    const backpack=mesh(new THREE.CapsuleGeometry(.245,.42,6,14),pack,player,0,1.22,-.32);backpack.scale.set(1.08,1,.72);
+    const packPocket=mesh(new THREE.CapsuleGeometry(.16,.12,5,12),mat('#a66c43'),player,0,1.12,-.535);packPocket.scale.set(1,.8,.55);
+    for(const x of [-.245,.245]){
+      const strap=mesh(new THREE.CapsuleGeometry(.045,.46,4,8),jacketTrim,player,x*.72,1.34,.12);strap.rotation.z=x*.48;
+    }
+    for(const side of [-1,1]){
+      const arm=new THREE.Group();arm.position.set(side*.39,1.43,0);player.add(arm);
+      const sleeve=mesh(new THREE.CapsuleGeometry(.145,.43,6,12),jacket,arm,0,-.27,0);sleeve.rotation.z=-side*.12;
+      mesh(new THREE.SphereGeometry(.125,16,12),skin,arm,0,-.56,.045);
+      const cuff=mesh(new THREE.TorusGeometry(.125,.025,7,18),jacketTrim,arm,0,-.51,.01);cuff.rotation.x=Math.PI/2;
+      const leg=new THREE.Group();leg.position.set(side*.19,.64,0);player.add(leg);
+      mesh(new THREE.CapsuleGeometry(.155,.43,6,12),pants,leg,0,-.235,0);
+      const boot=mesh(new THREE.CapsuleGeometry(.145,.16,5,12),boots,leg,0,-.52,.075);boot.scale.set(1,1,1.28);
+      mesh(new THREE.SphereGeometry(.115,14,10),mat('#594637'),leg,0,-.56,.16).scale.set(1,.48,.8);
       (player.userData.legs??=[]).push(leg);
       (player.userData.arms??=[]).push(arm);
     }
