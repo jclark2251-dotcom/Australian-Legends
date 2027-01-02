@@ -8,6 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
+import { getAvailableEncounters, rollEncounter, type EncounterBehaviour, type EncounterDefinition } from './data/encounters';
 import { createPartyMember, ensureIndividualData, calculateStats, calculateCaptureChance, MOVE_DATA, SPECIES_DATA, experienceProgress, type PartyMember, type StatusCondition, type CaptureBall, CAPTURE_BALLS } from './data/pokemon';
 
 type Panel = 'dex' | 'bag' | 'map' | 'party' | null;
@@ -74,6 +75,7 @@ export default function App() {
   const [pendingItem,setPendingItem]=useState<UsableItem|null>(null);
   const wildRefs = useRef<Array<{name:string;group:THREE.Group;marker:THREE.Mesh;level:number;rarity:'Common'|'Uncommon'|'Rare';alpha:boolean;shiny:boolean;beacon?:THREE.Mesh;beaconTop?:THREE.Mesh}>>([]);
   const caughtRef = useRef(team.includes('Wattlekit'));
+  const ownedSpeciesRef = useRef(team);
   const [stick,setStick] = useState({x:0,y:0});
   const [sprinting,setSprinting] = useState(false);
   const [nearbyClimb,setNearbyClimb] = useState(false);
@@ -93,6 +95,7 @@ export default function App() {
   useEffect(()=>{const timer=window.setInterval(()=>{setGameHour(hour=>(hour+1)%24);},90000);const weatherTimer=window.setInterval(()=>{setWeather(current=>{const options=['Clear','Overcast','Rain','Dust'];return options[(options.indexOf(current)+1+Math.floor(Math.random()*2))%options.length];});},240000);return()=>{window.clearInterval(timer);window.clearInterval(weatherTimer);};},[]);
 
   useEffect(()=>{
+    ownedSpeciesRef.current=team;
     wildRefs.current.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;if(entity.beacon)entity.beacon.visible=!owned;if(entity.beaconTop)entity.beaconTop.visible=!owned;if(entity.name==='Wattlekit')caughtRef.current=owned;});
   },[team]);
 
@@ -573,10 +576,37 @@ export default function App() {
       }
       g.userData.species=name;return g;
     };
-    const wildEntities:Array<{name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number;level:number;rarity:'Common'|'Uncommon'|'Rare';alpha:boolean;shiny:boolean}>=[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0,level:3,rarity:'Common',alpha:false,shiny:false}];
-    const variants=[{name:'Sandile',x:-8,z:-10,speed:.42,level:4,rarity:'Uncommon' as const},{name:'Trapinch',x:8,z:-13,speed:.28,level:3,rarity:'Common' as const},{name:'Cacnea',x:-11,z:5,speed:.24,level:2,rarity:'Common' as const},{name:'Kangaskhan',x:11,z:1,speed:.34,level:6,rarity:'Rare' as const}];
-    variants.forEach((variant,index)=>{const group=makeWildModel(variant.name);group.position.set(variant.x,terrainHeightAt(variant.x,variant.z),variant.z);const alpha=Math.random()<.045;const shiny=Math.random()<1/1024;const baseScale=variant.name==='Kangaskhan'?1.12:variant.name==='Trapinch'?.88:1;group.scale.setScalar(baseScale*(alpha?1.28:1));scene.add(group);const marker=mesh(new THREE.TorusGeometry(variant.name==='Kangaskhan'?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:shiny?'#5ee7ff':alpha?'#ff744f':variant.name==='Cacnea'?'#a7d58a':'#ffe29a'}),scene,variant.x,.08,variant.z);marker.rotation.x=-Math.PI/2;wildEntities.push({name:variant.name,group,marker,target:new THREE.Vector3(variant.x+(Math.random()-.5)*2,0,variant.z+(Math.random()-.5)*2),speed:variant.speed,phase:index*.9,level:variant.level,rarity:variant.rarity,alpha,shiny});});
-    wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,level:entity.level,rarity:entity.rarity,alpha:entity.alpha,shiny:entity.shiny,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});caughtRef.current=team.includes('Wattlekit');
+    type WildEntity={name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number;level:number;rarity:'Common'|'Uncommon'|'Rare';alpha:boolean;shiny:boolean;behaviour:EncounterBehaviour;encounter?:EncounterDefinition;nextWander:number;available:boolean};
+    const wattlekitEncounter=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current).find(entry=>entry.species==='Wattlekit');
+    const wildEntities:WildEntity[]=[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0,level:3,rarity:'Common',alpha:false,shiny:false,behaviour:'curious',encounter:wattlekitEncounter,nextWander:4,available:true}];
+    // Build a small, varied population from the active habitat and conditions.
+    // Unique species keep the existing species-based Pokédex and capture flow intact.
+    const spawnPoints=[{x:-8,z:-10},{x:8,z:-13},{x:-11,z:5},{x:11,z:1}];
+    const chosen=new Set<string>(['Wattlekit']);
+    const initialPool=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current).filter(entry=>entry.species!=='Wattlekit');
+    const candidates=[...initialPool].sort((a,b)=>(Math.random()*b.weight)-(Math.random()*a.weight)).slice(0,4);
+    candidates.forEach((definition,index)=>{
+      if(chosen.has(definition.species))return;
+      chosen.add(definition.species);
+      const rolled=rollEncounter('Red Centre',worldClockRef.current,weatherRef.current);
+      const level=definition.minLevel+Math.floor(Math.random()*(definition.maxLevel-definition.minLevel+1));
+      const alpha=Math.random()<(definition.alphaChance??.045);
+      const shiny=Math.random()<1/1024;
+      const variant={...definition,level,alpha,shiny};
+      const point=spawnPoints[index%spawnPoints.length];
+      const group=makeWildModel(definition.species);
+      group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
+      const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:1;
+      group.scale.setScalar(baseScale*(alpha?1.28:1));
+      scene.add(group);
+      const marker=mesh(new THREE.TorusGeometry(definition.species==='Kangaskhan'?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:shiny?'#5ee7ff':alpha?'#ff744f':definition.species==='Cacnea'?'#a7d58a':'#ffe29a'}),scene,point.x,.08,point.z);
+      marker.rotation.x=-Math.PI/2;
+      const speed=definition.behaviour==='burrow'?.13:definition.behaviour==='forage'?.18:definition.behaviour==='patrol'?.36:definition.behaviour==='roam'?.3:.22;
+      wildEntities.push({name:definition.species,group,marker,target:new THREE.Vector3(point.x+(Math.random()-.5)*2,0,point.z+(Math.random()-.5)*2),speed,phase:index*.9,level:variant.level,rarity:definition.rarity,alpha:variant.alpha,shiny:variant.shiny,behaviour:definition.behaviour,encounter:definition,nextWander:2+Math.random()*3,available:true});
+    });
+    wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,level:entity.level,rarity:entity.rarity,alpha:entity.alpha,shiny:entity.shiny,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));
+    wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});
+    caughtRef.current=team.includes('Wattlekit');
 
     // Stylised outback explorer: rounded proportions, layered soft shapes and a readable silhouette.
     const player=new THREE.Group();
@@ -914,7 +944,27 @@ export default function App() {
       torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.045,12,dt);
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(cycle)*.014*gaitBlend+(falling?.035:0),8,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
-      wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}});
+      wildEntities.forEach((entity,index)=>{
+        const conditions=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current);
+        const available=entity.name==='Wattlekit'||conditions.some(entry=>entry.species===entity.name);
+        entity.available=available;
+        const owned=ownedSpeciesRef.current.includes(entity.name);
+        entity.group.visible=available&&!owned;entity.marker.visible=available&&!owned;
+        if(!available||owned)return;
+        if(elapsed>=entity.nextWander){
+          const radius=entity.behaviour==='curious'?1.4:entity.behaviour==='burrow'?2.2:entity.behaviour==='forage'?3.2:entity.behaviour==='patrol'?5.5:8;
+          const interval=entity.behaviour==='burrow'?5+Math.random()*4:entity.behaviour==='forage'?3.5+Math.random()*3:2.5+Math.random()*3.5;
+          entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*radius*2,-27,27),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*radius*2,-40,20));
+          entity.nextWander=elapsed+interval;
+        }
+        const direction=entity.target.clone().sub(entity.group.position);direction.y=0;
+        if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}
+        const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);
+        const idleBob=entity.behaviour==='burrow'?.012:entity.behaviour==='forage'?.025:.045;
+        entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*idleBob;
+        entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;
+        if(index===0){wanderElapsed+=dt;legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}
+      });
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
       const horizontal=Math.cos(cameraPitch)*cameraDistance;
@@ -953,7 +1003,7 @@ export default function App() {
   const jump=()=>{controls.current.jump=true;};
   const consumeBall=(ball:CaptureBall)=>{setBallInventory(current=>({...current,[ball]:Math.max(0,current[ball]-1)}));if(ball==='Poke Ball')setCapsules(value=>Math.max(0,value-1));};
   const interact=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon to observe it.');return;}setMessage(nearbySpecies+' is watching you curiously. Tap CAPTURE to use your selected ball, or BATTLE to weaken it first.');};
-  const startBattle=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon before starting a battle.');return;}if(activeMember.hp<=0){setMessage('Your active Pokémon is exhausted. Switch to a healthy party member or heal it.');return;}const encounter=wildRefs.current.find(entity=>entity.name===nearbySpecies);if(!encounter)return;setBattleTarget(encounter.name);setBattleLevel(encounter.level);const night=gameHour<6||gameHour>=20;const activityBoost=(encounter.name==='Sandile'&&!night)||(encounter.name==='Trapinch'&&night)||(encounter.name==='Cacnea'&&(weather==='Clear'||weather==='Dust'))||(encounter.name==='Kangaskhan'&&(gameHour>=5&&gameHour<8||gameHour>=17&&gameHour<20));const weatherBoost=weather==='Rain'&&['Trapinch','Kangaskhan'].includes(encounter.name);setBattleRarity(activityBoost||weatherBoost?(encounter.rarity==='Common'?'Uncommon':'Rare'):encounter.rarity);setBattleAlpha(encounter.alpha);setBattleRewardXp((encounter.level*8)+(encounter.rarity==='Rare'?20:0)+(encounter.alpha?45:0));setBattleOpen(true);setMessage((encounter.alpha?'An ALPHA ':'A wild ')+encounter.name+' (Lv. '+encounter.level+') is ready to battle!');};
+  const startBattle=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon before starting a battle.');return;}if(activeMember.hp<=0){setMessage('Your active Pokémon is exhausted. Switch to a healthy party member or heal it.');return;}const encounter=wildRefs.current.find(entity=>entity.name===nearbySpecies);if(!encounter)return;setBattleTarget(encounter.name);setBattleLevel(encounter.level);setBattleRarity(encounter.rarity);setBattleAlpha(encounter.alpha);setBattleRewardXp((encounter.level*8)+(encounter.rarity==='Rare'?20:0)+(encounter.alpha?45:0));setBattleOpen(true);setMessage((encounter.alpha?'An ALPHA ':'A wild ')+encounter.name+' (Lv. '+encounter.level+') is ready to battle!');};
   const throwCapsule=()=>{if(!nearbySpecies){setMessage('You are too far away. Get closer to a wild Pokémon.');return;}if((ballInventory[selectedBall]??0)<=0){setMessage('You are out of '+selectedBall+'s. Choose another ball in your satchel.');return;}const target=nearbySpecies;const encounter=wildRefs.current.find(entity=>entity.name===target);const caught={...createPartyMember(target,encounter?.level??3),shiny:encounter?.shiny??false};const effectiveBall=selectedBall==='Dusk Ball'&&gameHour>=6&&gameHour<18?'Poke Ball':selectedBall;const chance=calculateCaptureChance(target,caught.maxHp,caught.maxHp,effectiveBall,'none',encounter?.alpha??false);consumeBall(selectedBall);if(Math.random()<chance){setTeam(current=>current.includes(target)?current:[...current,target]);setCollection(current=>[...current,caught]);setParty(current=>current.length>=6?current:[...current,caught]);setNearbySpecies('');setMessage('Capture successful! '+(caught.shiny?'Shiny ':'')+target+(party.length>=6?' has been sent to your Pasture.':' has joined your party.'));}else setMessage('The capsule shook, then opened! '+target+' escaped. Try again while you are close.');};
   const moveToStorage=(index:number)=>{if(party.length<=1){setMessage('Keep at least one Pokémon in your active party.');return;}const member=party[index];setParty(current=>current.filter((_,i)=>i!==index));setActivePartyIndex(current=>index===current?Math.max(0,index-1):index<current?current-1:current);setCollection(current=>current.map(item=>item.id===member.id?member:item));setMessage(member.name+' was sent to the Pasture.');};
   const addFromStorage=(member:PartyMember)=>{if(party.length>=6){setMessage('Your party is full. Send a Pokémon to the Pasture first.');return;}setParty(current=>[...current,member]);setCollection(current=>current.map(item=>item.id===member.id?member:item));setMessage(member.name+' joined your active party.');};
