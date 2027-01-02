@@ -564,7 +564,7 @@ export default function App() {
       // climb control. The short mantle animation moves onto the rock's stable top.
       let climbCandidate:{x:number;z:number;topY:number;radius:number;distance:number}|null=null;
       for(const rock of rockColliders){
-        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
+        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
         const rise=rock.topY-groundY;
         if(distance<=rock.radius+1.05&&rise>.65&&rise<=2.15&&player.position.y<rock.topY-.2&&(!climbCandidate||distance<climbCandidate.distance)){
           climbCandidate={...rock,distance};
@@ -621,10 +621,10 @@ export default function App() {
       // that surface as the ground so the character can stand and move there.
       let blockedByRock=false;
       if(!climbingNow)for(const rock of rockColliders){
-        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
+        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
         if(distance>=rock.radius)continue;
         const rise=rock.topY-groundY;
-        if(rise<=.65&&player.position.y<=rock.topY+.55){
+        if(rise<=.9&&player.position.y<=rock.topY+.7){
           groundY=Math.max(groundY,rock.topY);
         }else if(player.position.y>=rock.topY-.2){
           groundY=Math.max(groundY,rock.topY);
@@ -638,11 +638,11 @@ export default function App() {
         // outcrop edges instead of becoming pinned against a circular collider.
         const tryAxis=(x:number,z:number)=>{
           for(const rock of rockColliders){
-            const dx=x-rock.x,dz=z-rock.z,distance=Math.hypot(dx,dz);
+            const dx=x-rock.x,dz=z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
             if(distance>=rock.radius)continue;
             const rise=rock.topY-groundY;
             const alreadyAbove=player.position.y>=rock.topY-.2;
-            if(rise>.65&&!alreadyAbove)return false;
+            if(rise>.9&&!alreadyAbove)return false;
           }
           return true;
         };
@@ -655,7 +655,7 @@ export default function App() {
           // the nearest safe edge rather than leaving them trapped in the mesh.
           let nearest:{x:number;z:number;distance:number;radius:number}|null=null;
           for(const rock of rockColliders){
-            const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
+            const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx/1.12,dz/.88);
             if(distance<rock.radius&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,radius:rock.radius};
           }
           if(nearest){
@@ -676,7 +676,7 @@ export default function App() {
       // Small input buffer and coyote window make mobile taps reliable near take-off/landing.
       if(jumpBuffer>0&&coyoteTime>0){
         if(staminaRef.current>=10){
-          jumpVelocity=6.2;
+          jumpVelocity=6.0+Math.min(.8,horizontalSpeed*.12);
           player.position.y=Math.max(player.position.y,groundY+.025);
           staminaRef.current=Math.max(0,staminaRef.current-10);
           setMessage('You leap over the red earth.');
@@ -685,7 +685,7 @@ export default function App() {
         }
         jumpBuffer=0;coyoteTime=0;
       }
-      jumpVelocity-=17.5*dt;
+      jumpVelocity-=(jumpVelocity>0?15.8:22.5)*dt;
       player.position.y=Math.max(groundY,player.position.y+jumpVelocity*dt);
       if(player.position.y<=groundY+.001&&jumpVelocity<0)jumpVelocity=0;
       const airborne=player.position.y>groundY+.08;
