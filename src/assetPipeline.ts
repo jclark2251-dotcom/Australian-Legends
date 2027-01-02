@@ -39,6 +39,32 @@ type CreatureAnimationState = {
 const loader = new GLTFLoader();
 loader.setCrossOrigin('anonymous');
 const assetCache = new Map<string, Promise<GLTF>>();
+
+function getCdnFallback(src: string) {
+  try {
+    const url = new URL(src);
+    const parts = url.pathname.split('/').filter(Boolean);
+    if (url.hostname !== 'raw.githubusercontent.com' || parts.length !== 7 ||
+      parts[0] !== 'Pokemon-3D-api' || parts[1] !== 'assets' ||
+      !/^[a-f0-9]{40}$/.test(parts[2])) return null;
+    return `https://cdn.jsdelivr.net/gh/Pokemon-3D-api/assets@${parts[2]}/${parts.slice(3).join('/')}`;
+  } catch { return null; }
+}
+
+async function loadCreatureGltf(src: string) {
+  try {
+    return await loader.loadAsync(src);
+  } catch (primaryError) {
+    const fallbackSrc = getCdnFallback(src);
+    if (!fallbackSrc) throw primaryError;
+    console.warn('Primary Pokémon model source failed; trying CDN fallback.', src, primaryError);
+    try {
+      return await loader.loadAsync(fallbackSrc);
+    } catch (fallbackError) {
+      throw new Error(`Model failed from both GitHub and CDN. GitHub: ${String(primaryError)}. CDN: ${String(fallbackError)}`);
+    }
+  }
+}
 const normalise = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function configureModel(model: THREE.Group, entry: CreatureAssetEntry) {
@@ -125,7 +151,11 @@ export async function loadCreatureAssets(entities: CreatureEntity[], isActive: (
     if (!entry?.src || !isAllowedAssetSource(entry.src)) return;
     try {
       let request = assetCache.get(entry.src);
-      if (!request) { request = loader.loadAsync(entry.src); assetCache.set(entry.src, request); }
+      if (!request) {
+        request = loadCreatureGltf(entry.src);
+        assetCache.set(entry.src, request);
+        void request.catch(() => { if (assetCache.get(entry.src) === request) assetCache.delete(entry.src); });
+      }
       const gltf = await request;
       if (!isActive()) return;
       const model = configureModel(SkeletonUtils.clone(gltf.scene) as THREE.Group, entry);
