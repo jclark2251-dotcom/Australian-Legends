@@ -21,6 +21,9 @@ export const FIELD_SPECIES:FieldSpecies[] = [
  {name:'Shroomish',habitat:'Damp forest floor',type:'Grass',region:'East Coast',status:'planned'},
  {name:'Corsola',habitat:'Coral reefs',type:'Water / Rock',region:'Great Barrier Reef',status:'planned'},
  {name:'Wailmer',habitat:'Coastal waters',type:'Water',region:'Great Barrier Reef',status:'planned'},
+ {name:'Cyndaquil',habitat:'Warm rocky scrub and sheltered volcanic slopes',type:'Fire',region:'Red Centre',status:'planned'},
+ {name:'Sandshrew',habitat:'Loose red sand and dry creek banks',type:'Ground',region:'Red Centre',status:'planned'},
+ {name:'Sandslash',habitat:'Rocky desert ridges and stony gullies',type:'Ground',region:'Outback',status:'planned'},
  {name:'Wattlekit',habitat:'Red Centre bushland',type:'Original prototype',region:'Red Centre',status:'prototype'},
  {name:'Dustimp',habitat:'Rocky outcrops',type:'Original prototype',region:'Red Centre',status:'prototype'},
 ];
