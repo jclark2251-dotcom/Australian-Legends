@@ -1,7 +1,11 @@
 {
   "version": 1,
   "models": {
-    "creatures": {},
+    "creatures": {
+      "Wattlekit": {
+        "src": "/models/creatures/From-your-photo.glb"
+      }
+    },
     "characters": {},
     "environment": {}
   },
