@@ -12,7 +12,7 @@ import { createPartyMember, MOVE_DATA, SPECIES_DATA, type PartyMember } from './
 
 type Panel = 'dex' | 'bag' | 'map' | 'party' | null;
 type CollectionTab = 'party' | 'storage';
-type Controls = { x:number; y:number; sprint:boolean; jump:boolean };
+type Controls = { x:number; y:number; sprint:boolean; jump:boolean; climb:boolean };
 
 const mat = (colour:string, roughness=0.82, metalness=0) => new THREE.MeshStandardMaterial({color:colour,roughness,metalness});
 const mesh = (geometry:THREE.BufferGeometry, material:THREE.Material, parent:THREE.Object3D, x=0,y=0,z=0) => {
@@ -42,7 +42,7 @@ const terrainHeightAt=(x:number,z:number)=>{
 
 export default function App() {
   const mount = useRef<HTMLDivElement>(null);
-  const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false});
+  const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false,climb:false});
   const [panel,setPanel] = useState<Panel>(null);
   const [message,setMessage] = useState('Explore the Red Centre. A wild Wattlekit is just ahead.');
   const [team,setTeam] = useState<string[]>(()=>{try{return JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];}catch{return [];}});
@@ -64,6 +64,7 @@ export default function App() {
   const caughtRef = useRef(team.includes('Wattlekit'));
   const [stick,setStick] = useState({x:0,y:0});
   const [sprinting,setSprinting] = useState(false);
+  const [nearbyClimb,setNearbyClimb] = useState(false);
   const [stamina,setStamina] = useState(100);
   const [battleOpen,setBattleOpen] = useState(false);
   const partnerHp=activeMember.hp;
@@ -454,7 +455,9 @@ export default function App() {
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,jumpBuffer=0,coyoteTime=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0;
+    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,jumpBuffer=0,coyoteTime=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0,climbPromptElapsed=0;
+    let climbState:{fromX:number;fromZ:number;fromY:number;toX:number;toZ:number;toY:number;progress:number}|null=null;
+    let climbPromptVisible=false;
     const activePointers=new Map<number,{x:number;y:number}>();
     const velocity=new THREE.Vector3();
     const pointerDown=(e:PointerEvent)=>{
@@ -549,10 +552,46 @@ export default function App() {
         player.rotation.y+=angle*(1-Math.exp(-dt*turnRate));
       }
       let groundY=terrainHeightAt(player.position.x,player.position.z);
-      // Resolve the nearest procedural outcrop. Small rises are walked up smoothly;
-      // taller faces block horizontal movement until the player jumps high enough.
-      let blockedByRock=false;
+      // Detect a reachable ledge in front of the explorer and expose a contextual
+      // climb control. The short mantle animation moves onto the rock's stable top.
+      let climbCandidate:{x:number;z:number;topY:number;radius:number;distance:number}|null=null;
       for(const rock of rockColliders){
+        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
+        const rise=rock.topY-groundY;
+        if(distance<=rock.radius+1.05&&rise>.42&&rise<=2.15&&(!climbCandidate||distance<climbCandidate.distance)){
+          climbCandidate={...rock,distance};
+        }
+      }
+      climbPromptElapsed+=dt;
+      if(climbPromptElapsed>.22){
+        climbPromptElapsed=0;
+        const visible=!!climbCandidate&&!climbState;
+        if(visible!==climbPromptVisible){climbPromptVisible=visible;setNearbyClimb(visible);}
+      }
+      if(controls.current.climb){
+        controls.current.climb=false;
+        if(climbCandidate&&!climbState&&staminaRef.current>=14){
+          const dx=player.position.x-climbCandidate.x,dz=player.position.z-climbCandidate.z,distance=Math.max(.01,Math.hypot(dx,dz));
+          const landingDistance=climbCandidate.radius*.28;
+          climbState={fromX:player.position.x,fromZ:player.position.z,fromY:player.position.y,toX:climbCandidate.x+dx/distance*landingDistance,toZ:climbCandidate.z+dz/distance*landingDistance,toY:climbCandidate.topY+.035,progress:0};
+          staminaRef.current-=14;jumpVelocity=0;jumpBuffer=0;coyoteTime=0;
+          setMessage('Climbing up the rock face…');
+        }else if(staminaRef.current<14){
+          setMessage('You need more stamina to climb.');
+        }
+      }
+      if(climbState){
+        climbState.progress=Math.min(1,climbState.progress+dt/.78);
+        const t=climbState.progress,eased=t*t*(3-2*t);
+        player.position.x=THREE.MathUtils.lerp(climbState.fromX,climbState.toX,eased);
+        player.position.z=THREE.MathUtils.lerp(climbState.fromZ,climbState.toZ,eased);
+        groundY=THREE.MathUtils.lerp(terrainHeightAt(climbState.fromX,climbState.fromZ),climbState.toY,eased);
+        player.position.y=groundY;jumpVelocity=0;velocity.set(0,0,0);
+        if(t>=1){climbState=null;setNearbyClimb(false);climbPromptVisible=false;setMessage('You reached the top.');}
+      }
+      // Low rock lips are walkable; higher faces block movement unless jumped or mantled.
+      let blockedByRock=false;
+      if(!climbState)for(const rock of rockColliders){
         const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
         if(distance>=rock.radius)continue;
         const rise=rock.topY-groundY;
@@ -665,7 +704,7 @@ export default function App() {
     {nearbySpecies&&(()=>{const encounter=wildRefs.current.find(entity=>entity.name===nearbySpecies);return <div className={'creature-tag'+(encounter?.alpha?' alpha-tag':'')}><span className="tag-dot"/>{encounter?.alpha?'ALPHA ':''}{nearbySpecies.toUpperCase()} <small>LV {encounter?.level??'?'}</small><small> · {encounter?.rarity?.toUpperCase()??'WILD'}</small></div>;})()}
     <div className="mobile-controls">
       <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
-      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}} onLostPointerCapture={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>{e.preventDefault();jump();}} onPointerCancel={()=>{controls.current.jump=false;}}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
+      <div className="right-controls">{nearbyClimb&&<button className="control-button climb-control" onPointerDown={e=>{e.preventDefault();controls.current.climb=true;}}><span className="jump-symbol">↗</span><span>CLIMB</span></button>}<button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}} onLostPointerCapture={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>{e.preventDefault();jump();}} onPointerCancel={()=>{controls.current.jump=false;}}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
     <div className="field-message" role="status"><span>✦</span>{message}</div>
     {nearbySpecies&&<div className="encounter-actions"><button className="field-action observe" onClick={interact}><Heart size={17}/><span>OBSERVE</span></button><button className="field-action battle" onClick={startBattle} disabled={partnerHp<=0}>BATTLE</button><button className="field-action capture" onClick={throwCapsule} disabled={capsules===0}>CAPTURE <small>{capsules}</small></button></div>}
