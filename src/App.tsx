@@ -23,7 +23,7 @@ const mesh = (geometry:THREE.BufferGeometry, material:THREE.Material, parent:THR
   const item=new THREE.Mesh(geometry,material);item.position.set(x,y,z);item.castShadow=true;item.receiveShadow=true;parent.add(item);return item;
 };
 
-const POKEMON_ARTWORK:Record<string,string>={Kangaskhan:'115',Komala:'775',Flygon:'330',Krookodile:'553',Tropius:'357',Camerupt:'323',Pelipper:'279',Ampharos:'181',Lapras:'131',Sandile:'551',Krokorok:'552',Trapinch:'328',Vibrava:'329',Cacnea:'331',Cacturne:'332',Psyduck:'54',Croagunk:'453',Mareep:'179',Wooloo:'831',Shroomish:'285',Corsola:'222',Wailmer:'320'};
+const POKEMON_ARTWORK:Record<string,string>={Cyndaquil:'155',Quilava:'156',Typhlosion:'157',Sandshrew:'27',Sandslash:'28',Kangaskhan:'115',Komala:'775',Flygon:'330',Krookodile:'553',Tropius:'357',Camerupt:'323',Pelipper:'279',Ampharos:'181',Lapras:'131',Sandile:'551',Krokorok:'552',Trapinch:'328',Vibrava:'329',Cacnea:'331',Cacturne:'332',Psyduck:'54',Croagunk:'453',Mareep:'179',Wooloo:'831',Shroomish:'285',Corsola:'222',Wailmer:'320'};
 const pokemonArtwork=(name:string)=>POKEMON_ARTWORK[name]?'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'+POKEMON_ARTWORK[name]+'.png':null;
 
 const fract=(value:number)=>value-Math.floor(value);
@@ -651,9 +651,9 @@ export default function App() {
     creature.visible=activeRegion==='Red Centre'&&!caughtRef.current;ring.visible=creature.visible;beacon.visible=creature.visible;beaconTop.visible=creature.visible;
     // Build a small, varied population from the active habitat and conditions.
     // Unique species keep the existing species-based Pokédex and capture flow intact.
-    const spawnPoints=[{x:-9,z:-12},{x:9,z:-15},{x:-13,z:5},{x:13,z:3},{x:3,z:-31}];
+    const spawnPoints=[{x:-9,z:-12},{x:9,z:-15},{x:-13,z:5},{x:13,z:3},{x:3,z:-31},{x:-20,z:-27},{x:20,z:-24},{x:0,z:13}];
     const chosen=new Set<string>(activeRegion==='Red Centre'?['Wattlekit']:[]);
-    const initialPool=REGIONAL_ENCOUNTERS[activeRegion].filter(entry=>entry.species!=='Wattlekit');
+    const initialPool=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current).filter(entry=>entry.species!=='Wattlekit');
     const candidates:EncounterDefinition[]=[];
     const remaining=[...initialPool];
     while(remaining.length&&candidates.length<5){
@@ -673,7 +673,7 @@ export default function App() {
       const group=makeWildModel(definition.species);
       group.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=true;object.receiveShadow=true;const material=object.material;if(material instanceof THREE.MeshStandardMaterial){material.roughness=Math.max(.68,material.roughness);material.envMapIntensity=.45;}}});
       group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
-      const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:definition.species==='Tropius'?1.28:definition.species==='Wailmer'?1.3:definition.species==='Pelipper'?1.08:1;
+      const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:definition.species==='Tropius'?1.28:definition.species==='Wailmer'?1.3:definition.species==='Pelipper'?1.08:definition.species==='Cyndaquil'?.82:definition.species==='Sandshrew'?.9:definition.species==='Sandslash'?1.08:1;
       group.scale.setScalar(baseScale*(alpha?1.28:1));group.userData.baseScaleY=group.scale.y;
       scene.add(group);
       const marker=mesh(new THREE.TorusGeometry(definition.species==='Kangaskhan'?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:shiny?'#5ee7ff':alpha?'#ff744f':definition.species==='Cacnea'?'#a7d58a':'#ffe29a'}),scene,point.x,.08,point.z);
