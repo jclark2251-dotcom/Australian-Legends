@@ -1049,12 +1049,12 @@ export default function App() {
         moteAttribute.setXYZ(i,x,y,z);
       }
       moteAttribute.needsUpdate=true;
-      rainMaterial.opacity=weatherNow==='Rain'?.34:0;
+      rainMaterial.opacity=weatherNow==='Rain'?.34:0;rainParticles.position.set(player.position.x,0,player.position.z);
       const rainAttribute=rainGeometry.attributes.position as THREE.BufferAttribute;
       for(let i=0;i<rainCount;i++){
         let x=rainAttribute.getX(i),y=rainAttribute.getY(i)-dt*13.5,z=rainAttribute.getZ(i);
         if(y<0){y=11+worldRandom()*4;x=(worldRandom()-.5)*28;z=(worldRandom()-.5)*28;}
-        rainAttribute.setXYZ(i,player.position.x+x,y,player.position.z+z);
+        rainAttribute.setXYZ(i,x,y,z);
       }
       rainAttribute.needsUpdate=true;
       wildEntities.forEach((entity,index)=>{
