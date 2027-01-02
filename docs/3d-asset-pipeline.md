@@ -1,50 +1,57 @@
-# Australian Legends — free 3D asset pipeline
+# Australian Legends — free-first 3D asset pipeline
 
-This project uses a **free, exportable, no-credit asset workflow**. We are moving away from credit-limited cloud generators as a production dependency. Every asset must be importable into Three.js as a GLB, work on mobile, and have a clear licence.
+The production pipeline must not depend on Meshy, paid credits, a subscription, or a generator that prevents us exporting the finished model. Every model must be downloadable as a standard GLB/glTF 2.0 asset, have a clear licence, and run well on mobile.
 
-## Selected free toolchain
+## Model generation options
 
-| Tool | Role | Cost / licence | Use in this project |
+| Tool | Role | Access and constraints | Project decision |
 |---|---|---|---|
-| [Mesh2Motion](https://mesh2motion.org/) | Browser-based rigging, animation library and GLB/FBX export | Free, open source; CC0 assets/animations | First choice for rigging and animating original creatures and the explorer |
-| [Blender](https://www.blender.org/) | Modelling, sculpting, retopology, UVs, materials, rigging, animation and GLB export | Free and open source; no credits or export quota | Main authoring tool when desktop access is available |
-| [Quaternius](https://quaternius.com/) | Game-ready characters, creatures, nature and animation-ready models | Free packs; check each pack's CC0 or Quaternius Asset License | Source for compatible base rigs, animation clips and selected non-creature assets |
-| [Kenney](https://kenney.nl/) | Consistent game-ready props, foliage and environment kits | CC0 | Environment props and selected player accessories |
-| [Poly Haven](https://polyhaven.com/) and [ambientCG](https://ambientcg.com/) | Realistic PBR materials, ground surfaces, rocks, foliage textures and HDRIs | CC0 | Improve the realism of the Australian environments and lighting |
-| [Three.js](https://threejs.org/) | Runtime GLB loading, animation, materials, lighting and effects | Open source; already used by the game | Production runtime |
-| [Spline](https://spline.design/) | Optional environment/visual prototyping | Free tier limits may apply | Reference/prototyping only, not a production dependency |
+| [Tencent Hunyuan3D Studio](https://3d.hunyuan.tencent.com/) | Browser-based image-to-3D generation | Hosted service; free access, queues, export availability and account limits can change. Verify that GLB export is available before spending time generating a full roster. | **First hosted option to trial** from a phone. Start with one Wattlekit model and confirm an actual downloadable GLB. |
+| [Microsoft TRELLIS.2](https://github.com/microsoft/TRELLIS.2) | Open image-to-3D model generation with PBR material output | MIT-licensed code and model; self-hosting needs a capable NVIDIA GPU and Linux setup. Hosted demos may have queues or usage limits. | **Open-source fallback / longer-term option** if hosted Hunyuan export is blocked. Do not assume local setup is possible on the user's phone. |
+| [Mesh2Motion](https://mesh2motion.org/) | Browser-based rigging and animation library with GLB/FBX export | Free/open source; supports multiple creature rig families and animation clips. Requires a suitable source mesh. | Preferred animation step after a model has been generated. It is not a model generator. |
+| [Blender](https://www.blender.org/) | Modelling, sculpting, retopology, UVs, materials, rigging, animation and GLB export | Free and open source; desktop software. | Optional authoring/repair tool when desktop access is available. Never a prerequisite for phone-based progress. |
+| [Quaternius](https://quaternius.com/) | Game-ready characters, creatures, nature and animation-ready models | Free packs; check the exact pack licence. | Use only for suitable generic props, rigs or source components, not as a substitute for the original creature designs. |
+| [Kenney](https://kenney.nl/) | Game-ready props and environment kits | CC0. | Optional environment props. |
+| [Poly Haven](https://polyhaven.com/) and [ambientCG](https://ambientcg.com/) | PBR materials, ground surfaces, rocks, foliage textures and HDRIs | CC0. | Surface and lighting resources. |
+| [Three.js](https://threejs.org/) | Runtime GLB loading, animation, materials, lighting and effects | Open source; already used by the game. | Production runtime. |
 
-**Mesh2Motion is the preferred animation alternative to Meshy/Monipix.** It runs in a browser, has no subscription, advertises more than 170 animations, supports GLB/GLTF/DAE/FBX input, and can export multiple animation clips bundled into a GLB. Its available rig families include birds, dragons, spiders, kaiju, foxes, horses, fish, snakes and humans. That makes it more relevant to our creature roster than a humanoid-only animation tool. See [Mesh2Motion](https://mesh2motion.org/).
+**Meshy is retired from this project's asset workflow.** Do not generate further Meshy assets, spend Meshy credits, or make the project depend on Meshy exports. The previous Wattlekit Meshy model was successfully generated and rigged but could not be downloaded under the account's export allowance, so it is not a production asset.
 
-[Mixamo](https://www.mixamo.com/) is a useful free fallback for the humanoid explorer only. It requires an Adobe account, exports FBX and is not the animation solution for quadruped or winged Pokémon-like creatures.
+No hosted generator should be described as unlimited or guaranteed free. Before generating a full roster, test whether the current account can export a real GLB without a paid upgrade. If export is blocked, stop and switch approach rather than generating more inaccessible models.
 
-## Important distinction: assets versus Pokémon
+## Phone-first workflow
 
-Generic free packs will not give us a coherent, recognisable Australian creature roster. We will **not** replace our Pokémon-like species with unrelated stock monsters. The intended workflow is:
+1. Create a clean, original reference image for one creature, initially Wattlekit. Use a neutral background, full body visible, clear silhouette, consistent proportions and no text or logos.
+2. Use the hosted Hunyuan3D Studio in a mobile browser for a single image-to-3D test.
+3. Confirm that the result can be exported as a GLB file and that the licence/terms permit use and distribution in this game. Do this before making further models.
+4. If export is unavailable, do not pay or continue generating. Try a hosted TRELLIS.2 demo if one is accessible and supports export; otherwise leave model generation pending until a viable export route is available.
+5. Once a GLB is available, inspect it for silhouette, anatomy, mesh integrity, textures, scale, orientation and unwanted artefacts.
+6. Rig and animate it with Mesh2Motion where the skeleton family is suitable. Use species-appropriate movement rather than applying a generic humanoid animation to every creature.
+7. Import the tested GLB into the repository and enable it through the manifest. Keep the procedural model as fallback until the new asset is verified in-game.
 
-1. Keep each creature's original silhouette, anatomy, colours and signature features.
-2. Build or refine original creature meshes. Use a compatible free base mesh only as a starting point, not as a final species design.
-3. Rig each creature according to its anatomy: quadruped, biped, bird, fish or other suitable skeleton.
-4. Create species-appropriate clips such as `Idle`, `Walk`, `Run`, `Turn`, `Attack`, `Hit`, `Flinch`, `Sleep` and `Faint`.
-5. Export the model and clips together as a GLB and integrate it through the game's GLTF loader.
-6. Retain the existing procedural model as a safe fallback until the GLB passes visual, animation and mobile-performance checks.
+## Quality gate — no model enters the game until it passes
 
-Mesh2Motion can rig and animate a supplied mesh; it does not magically turn a rough placeholder into a polished character. The quality of the source model and the suitability of the skeleton still matter. For genuinely distinctive creatures, original modelling and deliberate species-specific animation remain necessary.
+- **Export:** an actual local GLB file is available; a preview or hosted task ID is not enough.
+- **Rights:** the generator's terms and any source-image/model licences allow the intended commercial/non-commercial game distribution. Record the source and licence.
+- **Originality:** no proprietary Pokémon/Nintendo model, extracted game asset, or unlicensed fan model.
+- **Appearance:** recognisable species silhouette, correct proportions, readable face and signature features; no obvious holes, fused parts, floating geometry or severe texture artefacts.
+- **Materials:** embedded PBR textures/materials, correct colour space, no missing texture references.
+- **Rigging:** correct skeleton family and stable deformation; feet/paws do not detach or slide excessively.
+- **Animation:** named and tested Idle, Walk and Run clips where appropriate; no severe clipping or root-motion drift. Add attack/hit/faint clips when available.
+- **Performance:** sensible triangle and texture budgets, compressed/optimised where needed, and tested on a mobile-sized viewport.
+- **Integration:** manifest validation and production build both pass; procedural fallback remains available.
 
-## Asset hand-off
+## Asset hand-off and runtime
 
-1. Create or refine an original asset in Blender or another permitted modeller.
-2. Inspect silhouette, topology, normals, UVs, materials, scale and skeleton.
-3. For animated creatures, export the armature and named actions with the mesh.
-4. Export as **GLB (glTF 2.0)** with materials and textures embedded.
-5. Put creature assets in `public/models/creatures/`, environment props in `public/models/environment/`, and player assets in `public/models/characters/`.
-6. Add the asset path, scale, animation names, source and licence to `public/models/manifest.json`.
-7. The runtime `src/assetPipeline.ts` loader reads that manifest, loads matching creature GLBs with Three.js `GLTFLoader`, applies scale/ground offset and shadow settings, and cross-fades between available Idle/Walk/Run clips. The procedural creature stays as a fallback if an asset is missing or fails to load.
-8. Run `npm run validate:assets` and `npm run build`. GitHub Actions validates manifest paths and metadata, checks GLB files and builds the app on every push and pull request.
+1. Place creature assets in `public/models/creatures/`, environment props in `public/models/environment/`, and player assets in `public/models/characters/`.
+2. Add the asset path, scale, ground offset, animation clip names, source and licence to `public/models/manifest.json`.
+3. The runtime `src/assetPipeline.ts` loader reads the manifest, loads matching creature GLBs with Three.js `GLTFLoader`, applies scale/ground offset and shadow settings, and cross-fades between available Idle/Walk/Run clips.
+4. The procedural creature remains visible as a fallback if an asset is missing or fails to load.
+5. Run `npm run validate:assets` and `npm run build`. GitHub Actions validates manifest paths and metadata, checks GLB files and builds the app on every push and pull request.
 
 ## Game-ready targets
 
-These are project targets, not hard export requirements:
+These are targets, not hard export requirements:
 
 - Prefer 5,000–20,000 triangles for ordinary creatures; reserve higher budgets for hero assets.
 - Prefer 1K textures for ordinary mobile creatures; use 2K only when detail justifies the memory cost.
@@ -54,14 +61,20 @@ These are project targets, not hard export requirements:
 - Use baked/real-time hybrid lighting and selective shadows rather than expensive effects on every mobile device.
 - Test on an iPhone-sized viewport and a desktop browser before replacing a procedural fallback.
 
+## Animation and environment assets
+
+Mesh2Motion can rig and animate a supplied mesh; it does not magically turn a rough placeholder into a polished character. The quality of the source model and suitability of the skeleton still matter. Its available rig families include birds, dragons, spiders, kaiju, foxes, horses, fish, snakes and humans. For genuinely distinctive creatures, original modelling and deliberate species-specific animation remain necessary.
+
+[Mixamo](https://www.mixamo.com/) is an optional free fallback for the humanoid explorer only. It requires an Adobe account, exports FBX and is not the animation solution for quadruped or winged creatures.
+
 ## Licensing and originality
 
-Prefer CC0 assets where practical. Quaternius packs may use either CC0 or the Quaternius Asset License, so check the exact pack. Kenney, Poly Haven, ambientCG and Mesh2Motion advertise CC0 licensing for their assets/materials. Record the source and licence for every imported file in the manifest or an adjacent attribution file. Do not assume that a free download is automatically unrestricted.
+Prefer CC0 assets where practical. Quaternius packs may use either CC0 or the Quaternius Asset License, so check the exact pack. Kenney, Poly Haven and ambientCG advertise CC0 licensing for their assets/materials. Record the source and licence for every imported file in the manifest or an adjacent attribution file. Do not assume that a free download is automatically unrestricted.
 
 Create original Australian Legends creature designs. Do not import proprietary Pokémon/Nintendo models, extracted game assets, or unlicensed fan models. Avoid assets marked non-commercial or editorial-only.
 
 ## Current status
 
-The game currently uses procedural Three.js creature models and terrain. A Wattlekit concept/model/rig was generated in connected cloud tools, but Meshy export is blocked by the account's download allowance; it has **not** been added to the game. The Spline Tropical North scene is a separate prototype and is not yet part of the shipped game.
+The game currently uses procedural Three.js creature models and terrain. A Wattlekit concept/model/rig was generated in connected cloud tools, but the Meshy export was blocked by the account's download allowance; it has not been added to the game. The Spline Tropical North scene is a separate prototype and is not yet part of the shipped game.
 
-The creature runtime now supports manifest-driven animated GLB upgrades with automatic procedural fallback. No third-party GLB has been bundled yet: the production roster remains original and the next content task is to create or select a properly licensed source mesh, rig it, export its animation clips, then test it on mobile before enabling it in the manifest. The explorer still uses its procedural rig until a suitable original humanoid GLB is available.
+The creature runtime supports manifest-driven animated GLB upgrades with automatic procedural fallback. No third-party GLB has been bundled yet. The next model milestone is a single exportable Wattlekit GLB, quality-checked and integrated end-to-end before scaling the workflow to the rest of the roster. The explorer still uses its procedural rig until a suitable original humanoid GLB is available.
