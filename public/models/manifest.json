@@ -19,7 +19,7 @@
         "groundToFloor": true,
         "heightMeters": 1.0,
         "heightVariation": 0.04,
-        "animationProfile": "quadruped"
+        "animationProfile": "biped"
       }
     },
     "characters": {},
@@ -36,7 +36,7 @@
       "walk": "Optional exact animation clip name",
       "run": "Optional exact animation clip name"
     },
-    "animationProfile": "Optional procedural animation profile: quadruped or static"
+    "animationProfile": "Optional procedural animation profile: quadruped, biped or static"
   },
   "notes": [
     "Only add original or properly licensed assets.",
