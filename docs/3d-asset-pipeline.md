@@ -39,7 +39,8 @@ Mesh2Motion can rig and animate a supplied mesh; it does not magically turn a ro
 4. Export as **GLB (glTF 2.0)** with materials and textures embedded.
 5. Put creature assets in `public/models/creatures/`, environment props in `public/models/environment/`, and player assets in `public/models/characters/`.
 6. Add the asset path, scale, animation names, source and licence to `public/models/manifest.json`.
-7. Run `npm run validate:assets` and `npm run build`. GitHub Actions runs the checks on every push and pull request.
+7. The runtime `src/assetPipeline.ts` loader reads that manifest, loads matching creature GLBs with Three.js `GLTFLoader`, applies scale/ground offset and shadow settings, and cross-fades between available Idle/Walk/Run clips. The procedural creature stays as a fallback if an asset is missing or fails to load.
+8. Run `npm run validate:assets` and `npm run build`. GitHub Actions validates manifest paths and metadata, checks GLB files and builds the app on every push and pull request.
 
 ## Game-ready targets
 
@@ -63,4 +64,4 @@ Create original Australian Legends creature designs. Do not import proprietary P
 
 The game currently uses procedural Three.js creature models and terrain. A Wattlekit concept/model/rig was generated in connected cloud tools, but Meshy export is blocked by the account's download allowance; it has **not** been added to the game. The Spline Tropical North scene is a separate prototype and is not yet part of the shipped game.
 
-The next production milestone is to integrate a real animated GLB through the free pipeline, starting with the explorer's humanoid rig and one representative creature. Only after the import, animation and mobile performance are verified should the same pipeline be rolled out to the rest of the roster.
+The creature runtime now supports manifest-driven animated GLB upgrades with automatic procedural fallback. No third-party GLB has been bundled yet: the production roster remains original and the next content task is to create or select a properly licensed source mesh, rig it, export its animation clips, then test it on mobile before enabling it in the manifest. The explorer still uses its procedural rig until a suitable original humanoid GLB is available.
