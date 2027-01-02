@@ -52,7 +52,7 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
    damage+=statusChip;if(playerSeededRef.current){const drain=Math.max(1,Math.floor(active.maxHp*.05));updateActive({hp:Math.min(active.maxHp,active.hp+drain)});enemyRef.current=Math.max(0,enemyRef.current-drain);setEnemyHp(enemyRef.current);}
    if(dodgeRef.current){damage=0;dodgeRef.current=false;setDodging(false);setMessage('Perfect dodge! '+enemyMove.name+' missed.');}
    else if(guardRef.current){damage=Math.ceil(damage*.35);guardRef.current=false;setMessage('Your guard reduced the incoming damage.');}
-   else if(missed)setMessage(enemyName+'’s '+enemyMove.name+' missed!');else if(damage===0&&enemyAccuracyDownRef.current)setMessage(enemyName+' missed after its accuracy was reduced.');
+   else if(missed)setMessage(enemyName+'’s '+enemyMove.name+' missed!');else if(damage===0)setMessage(enemyName+' could not affect '+active.name+'.');
    else if(active.ability==='Water Absorb'&&enemyMove.type==='Water'){damage=0;absorbHeal=Math.round(active.maxHp*.25);setMessage('Water Absorb restored '+active.name+'’s HP!');}
    else setMessage(enemyName+' used '+enemyMove.name+'.');
    if(enemyMove.name==='Bite'&&active.ability!=='Inner Focus'&&Math.random()<.1)playerFlinchRef.current=true;if(enemyMove.name==='Poison Sting'&&Math.random()<.3&&playerStatus==='none'){setPlayerStatus('poison');updateActive({status:'poison'});setMessage(active.name+' was poisoned!');}else if(enemyMove.name==='Ember'&&Math.random()<.1&&playerStatus==='none'){setPlayerStatus('burn');updateActive({status:'burn'});setMessage(active.name+' was burned!');}else updateActive({status:playerStatus});
