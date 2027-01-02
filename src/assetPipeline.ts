@@ -17,6 +17,12 @@ type CreatureAnimationState = {
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
   current: string | null;
+  model: THREE.Group;
+  elapsed: number;
+  baseY: number;
+  baseRotationX: number;
+  baseRotationZ: number;
+  articulatedParts: Array<{ object: THREE.Object3D; baseZ: number; role: 'limb' | 'tail' | 'head' }>;
 };
 
 const loader = new GLTFLoader();
@@ -70,7 +76,23 @@ export async function loadCreatureAssets(entities: CreatureEntity[], isActive: (
         const key = normalise(clip.name);
         actions[key] = mixer.clipAction(clip);
       });
-      const state: CreatureAnimationState = { mixer, actions, current: null };
+      const articulatedParts: CreatureAnimationState['articulatedParts'] = [];
+      model.traverse(object => {
+        const name = normalise(object.name);
+        if (!name) return;
+        const role = /tail/.test(name) ? 'tail'
+          : /head|neck/.test(name) ? 'head'
+          : /leg|foot|paw|arm|wing/.test(name) ? 'limb'
+          : null;
+        if (role) articulatedParts.push({ object, baseZ: object.rotation.z, role });
+      });
+      const state: CreatureAnimationState = {
+        mixer, actions, current: null, model, elapsed: 0,
+        baseY: model.position.y,
+        baseRotationX: model.rotation.x,
+        baseRotationZ: model.rotation.z,
+        articulatedParts
+      };
       entity.group.userData.assetAnimation = state;
       const idleName = Object.keys(actions).find(name => name.includes('idle') || name.includes('rest'));
       const configuredIdle = entry.animations?.idle ? normalise(entry.animations.idle) : '';
@@ -106,5 +128,24 @@ export function updateCreatureAssetAnimation(group: THREE.Group, moving: boolean
     previous?.fadeOut(0.22);
     state.current = desired;
   }
-  state.mixer.update(Math.min(delta, 0.05));
+  const dt = Math.min(delta, 0.05);
+  state.mixer.update(dt);
+  state.elapsed += dt;
+
+  // Models without authored clips still get subtle, grounded motion.
+  // Named parts receive a small procedural swing when the GLB exposes them.
+  if (keys.length === 0) {
+    const t = state.elapsed;
+    const stride = moving ? 8.5 : 1.8;
+    const wave = Math.sin(t * stride);
+    const bob = moving ? Math.abs(Math.sin(t * stride)) * 0.045 : Math.sin(t * 1.7) * 0.012;
+    state.model.position.y = state.baseY + bob;
+    state.model.rotation.x = state.baseRotationX + (moving ? -0.055 : Math.sin(t * 1.2) * 0.012);
+    state.model.rotation.z = state.baseRotationZ + (moving ? Math.sin(t * stride * 0.5) * 0.035 : Math.sin(t * 0.9) * 0.012);
+    state.articulatedParts.forEach(part => {
+      const amount = moving ? wave * (part.role === 'tail' ? 0.22 : part.role === 'limb' ? 0.32 : 0.035)
+        : Math.sin(t * (part.role === 'tail' ? 1.5 : 0.8)) * (part.role === 'tail' ? 0.045 : 0.012);
+      part.object.rotation.z = part.baseZ + amount;
+    });
+  }
 }
