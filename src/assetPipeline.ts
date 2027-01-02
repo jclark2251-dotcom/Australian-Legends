@@ -7,22 +7,30 @@ type CreatureAssetEntry = {
   scale?: number;
   yOffset?: number;
   groundToFloor?: boolean;
+  animationProfile?: 'quadruped' | 'static';
   animations?: Record<string, string>;
 };
 type CreatureManifest = {
   version: number;
   models?: { creatures?: Record<string, CreatureAssetEntry> };
 };
+type RigPart = {
+  bone: THREE.Bone;
+  base: THREE.Quaternion;
+  role: 'thigh' | 'leg' | 'foot' | 'tail' | 'spine' | 'head';
+  side: number;
+  segment: number;
+};
 type CreatureAnimationState = {
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
   current: string | null;
   model: THREE.Group;
+  rig: RigPart[];
   elapsed: number;
   baseY: number;
-  baseRotationX: number;
-  baseRotationZ: number;
-  articulatedParts: Array<{ object: THREE.Object3D; baseZ: number; role: 'limb' | 'tail' | 'head' }>;
+  baseRotation: THREE.Euler;
+  profile: 'quadruped' | 'static';
 };
 
 const loader = new GLTFLoader();
@@ -52,6 +60,32 @@ function configureModel(gltf: GLTF, entry: CreatureAssetEntry) {
   return model;
 }
 
+function buildRig(model: THREE.Group): RigPart[] {
+  const rig: RigPart[] = [];
+  model.traverse(object => {
+    if (!(object instanceof THREE.Bone)) return;
+    const name = normalise(object.name);
+    let role: RigPart['role'] | null = null;
+    if (/^(l|r)?thigh/.test(name)) role = 'thigh';
+    else if (/^(l|r)?(leg|shin)/.test(name)) role = 'leg';
+    else if (/^(l|r)?(foot|toe)/.test(name)) role = 'foot';
+    else if (/^tail[0-9]*/.test(name)) role = 'tail';
+    else if (/^spine[0-9]*/.test(name) || name === 'waist') role = 'spine';
+    else if (name.startsWith('head')) role = 'head';
+    if (!role) return;
+    const side = name.startsWith('l') ? 1 : name.startsWith('r') ? -1 : 0;
+    const segmentMatch = name.match(/(?:tail|spine)([0-9]+)/);
+    rig.push({
+      bone: object as THREE.Bone,
+      base: object.quaternion.clone(),
+      role,
+      side,
+      segment: segmentMatch ? Number(segmentMatch[1]) : 1
+    });
+  });
+  return rig;
+}
+
 /** Upgrade only species with a valid manifest entry. Failed or absent assets leave the procedural fallback untouched. */
 export async function loadCreatureAssets(entities: CreatureEntity[], isActive: () => boolean) {
   const response = await fetch('/models/manifest.json', { cache: 'no-cache' });
@@ -72,34 +106,30 @@ export async function loadCreatureAssets(entities: CreatureEntity[], isActive: (
       entity.group.userData.assetAnimations = entry.animations ?? {};
       const mixer = new THREE.AnimationMixer(model);
       const actions: Record<string, THREE.AnimationAction> = {};
-      gltf.animations.forEach(clip => {
-        const key = normalise(clip.name);
-        actions[key] = mixer.clipAction(clip);
-      });
-      const articulatedParts: CreatureAnimationState['articulatedParts'] = [];
-      model.traverse(object => {
-        const name = normalise(object.name);
-        if (!name) return;
-        const role = /tail/.test(name) ? 'tail'
-          : /head|neck/.test(name) ? 'head'
-          : /leg|foot|paw|arm|wing/.test(name) ? 'limb'
-          : null;
-        if (role) articulatedParts.push({ object, baseZ: object.rotation.z, role });
-      });
+      gltf.animations.forEach(clip => { actions[normalise(clip.name)] = mixer.clipAction(clip); });
       const state: CreatureAnimationState = {
-        mixer, actions, current: null, model, elapsed: 0,
+        mixer,
+        actions,
+        current: null,
+        model,
+        rig: buildRig(model),
+        elapsed: 0,
         baseY: model.position.y,
-        baseRotationX: model.rotation.x,
-        baseRotationZ: model.rotation.z,
-        articulatedParts
+        baseRotation: model.rotation.clone(),
+        profile: entry.animationProfile ?? 'static'
       };
       entity.group.userData.assetAnimation = state;
-      const idleName = Object.keys(actions).find(name => name.includes('idle') || name.includes('rest'));
       const configuredIdle = entry.animations?.idle ? normalise(entry.animations.idle) : '';
+      const idleName = Object.keys(actions).find(name => name.includes('idle') || name.includes('rest'));
       const idle = actions[configuredIdle] ?? (idleName ? actions[idleName] : undefined) ?? Object.values(actions)[0];
       if (idle) {
         idle.reset().fadeIn(0.2).play();
         state.current = Object.keys(actions).find(key => actions[key] === idle) ?? null;
+      }
+      if (state.rig.length) {
+        console.info(`Loaded ${entity.name} with ${state.rig.length} procedural rig joints.`);
+      } else if (!gltf.animations.length) {
+        console.info(`Loaded ${entity.name} without a skeleton or animation clips; using static movement until rigged.`);
       }
     } catch (error) {
       console.warn(`Unable to load ${entity.name} GLB; keeping procedural model.`, error);
@@ -107,7 +137,7 @@ export async function loadCreatureAssets(entities: CreatureEntity[], isActive: (
   }));
 }
 
-/** Drive imported animation clips when available; procedural motion remains active as a fallback. */
+/** Prefer authored clips; use named skeleton joints for a true articulated walk when clips are absent. */
 export function updateCreatureAssetAnimation(group: THREE.Group, moving: boolean, delta: number) {
   const state = group.userData.assetAnimation as CreatureAnimationState | undefined;
   if (!state) return;
@@ -132,20 +162,30 @@ export function updateCreatureAssetAnimation(group: THREE.Group, moving: boolean
   state.mixer.update(dt);
   state.elapsed += dt;
 
-  // Models without authored clips still get subtle, grounded motion.
-  // Named parts receive a small procedural swing when the GLB exposes them.
-  if (keys.length === 0) {
+  // The uploaded Sandshrew/Sandslash assets have real skin joints but no baked clips.
+  // Animate their legs, feet, spine and segmented tails instead of bobbing the whole creature.
+  if (!keys.length && state.profile === 'quadruped' && state.rig.length) {
     const t = state.elapsed;
-    const stride = moving ? 8.5 : 1.8;
-    const wave = Math.sin(t * stride);
-    const bob = moving ? Math.abs(Math.sin(t * stride)) * 0.045 : Math.sin(t * 1.7) * 0.012;
-    state.model.position.y = state.baseY + bob;
-    state.model.rotation.x = state.baseRotationX + (moving ? -0.055 : Math.sin(t * 1.2) * 0.012);
-    state.model.rotation.z = state.baseRotationZ + (moving ? Math.sin(t * stride * 0.5) * 0.035 : Math.sin(t * 0.9) * 0.012);
-    state.articulatedParts.forEach(part => {
-      const amount = moving ? wave * (part.role === 'tail' ? 0.22 : part.role === 'limb' ? 0.32 : 0.035)
-        : Math.sin(t * (part.role === 'tail' ? 1.5 : 0.8)) * (part.role === 'tail' ? 0.045 : 0.012);
-      part.object.rotation.z = part.baseZ + amount;
+    const cycle = t * (moving ? 8.2 : 1.25);
+    state.rig.forEach(part => {
+      let angle = 0;
+      if (part.role === 'thigh') angle = moving ? Math.sin(cycle + part.side * Math.PI) * 0.34 : Math.sin(cycle + part.side) * 0.018;
+      if (part.role === 'leg') angle = moving ? Math.max(0, Math.sin(cycle + part.side * Math.PI + 0.7)) * 0.28 : 0;
+      if (part.role === 'foot') angle = moving ? -Math.sin(cycle + part.side * Math.PI + 0.9) * 0.13 : 0;
+      if (part.role === 'tail') angle = moving
+        ? Math.sin(cycle * 0.48 - part.segment * 0.65) * (0.13 / Math.max(1, part.segment * 0.7))
+        : Math.sin(t * 1.5 - part.segment * 0.55) * 0.035;
+      if (part.role === 'spine') angle = moving ? Math.sin(cycle * 2) * 0.025 : Math.sin(t * 1.1) * 0.008;
+      if (part.role === 'head') angle = moving ? -Math.sin(cycle * 2) * 0.025 : Math.sin(t * 0.85) * 0.012;
+      const axis = part.role === 'tail' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const offset = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+      part.bone.quaternion.copy(part.base).multiply(offset);
     });
+    state.model.position.y = state.baseY + (moving ? Math.abs(Math.sin(cycle * 2)) * 0.008 : 0);
+    return;
   }
+
+  // Do not fake a walk by bouncing unrigged models. They stay grounded until proper joints/clips exist.
+  state.model.position.y = state.baseY;
+  state.model.rotation.copy(state.baseRotation);
 }
