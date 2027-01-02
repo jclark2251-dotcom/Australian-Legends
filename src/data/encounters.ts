@@ -23,6 +23,9 @@ export const REGIONAL_ENCOUNTERS: Record<AustralianRegion, EncounterDefinition[]
     { species:'Trapinch', region:'Red Centre', habitat:'Loose red sand and dune edges', weight:22, minLevel:3, maxLevel:7, rarity:'Common', activePeriods:['night','dusk'], weather:['Clear','Overcast','Dust'], behaviour:'burrow' },
     { species:'Cacnea', region:'Red Centre', habitat:'Dry thorn scrub and stony flats', weight:18, minLevel:3, maxLevel:7, rarity:'Common', activePeriods:['day','dawn'], weather:['Clear','Dust'], behaviour:'forage' },
     { species:'Kangaskhan', region:'Red Centre', habitat:'Open woodland and waterhole margins', weight:8, minLevel:6, maxLevel:10, rarity:'Rare', activePeriods:['dawn','dusk'], behaviour:'roam', alphaChance:0.035 },
+    { species:'Cyndaquil', region:'Red Centre', habitat:'Warm rocky scrub and sheltered red-earth slopes', weight:8, minLevel:3, maxLevel:7, rarity:'Uncommon', activePeriods:['day','dawn'], weather:['Clear','Overcast','Dust'], behaviour:'forage' },
+    { species:'Sandshrew', region:'Red Centre', habitat:'Loose red sand and dry creek banks', weight:22, minLevel:3, maxLevel:7, rarity:'Common', activePeriods:['day','dawn','dusk'], weather:['Clear','Overcast','Dust'], behaviour:'burrow' },
+    { species:'Sandslash', region:'Red Centre', habitat:'Rocky desert ridges and stony gullies', weight:4, minLevel:12, maxLevel:17, rarity:'Rare', activePeriods:['dusk','night'], weather:['Clear','Dust'], behaviour:'patrol', alphaChance:0.035 },
   ],
   Outback: [
     { species:'Krookodile', region:'Outback', habitat:'Dry river channels and rocky gorges', weight:18, minLevel:16, maxLevel:25, rarity:'Rare', activePeriods:['day','dusk'], behaviour:'patrol' },
@@ -31,6 +34,9 @@ export const REGIONAL_ENCOUNTERS: Record<AustralianRegion, EncounterDefinition[]
     { species:'Flygon', region:'Outback', habitat:'Remote desert dunes', weight:5, minLevel:28, maxLevel:38, rarity:'Rare', activePeriods:['day','night'], weather:['Clear','Dust'], behaviour:'roam', alphaChance:0.04 },
     { species:'Sandile', region:'Outback', habitat:'Dry creek beds', weight:25, minLevel:9, maxLevel:16, rarity:'Uncommon', activePeriods:['day','dawn'], behaviour:'patrol' },
     { species:'Trapinch', region:'Outback', habitat:'Deep sand pockets', weight:15, minLevel:8, maxLevel:14, rarity:'Uncommon', activePeriods:['night','dusk'], behaviour:'burrow' },
+    { species:'Cyndaquil', region:'Outback', habitat:'Warm volcanic rock fields and dry woodland', weight:9, minLevel:9, maxLevel:15, rarity:'Uncommon', activePeriods:['day','dawn'], weather:['Clear','Dust'], behaviour:'forage' },
+    { species:'Sandshrew', region:'Outback', habitat:'Deep sandy creek beds', weight:22, minLevel:9, maxLevel:15, rarity:'Common', activePeriods:['day','dusk'], weather:['Clear','Dust'], behaviour:'burrow' },
+    { species:'Sandslash', region:'Outback', habitat:'Rocky gorge slopes and desert ridges', weight:8, minLevel:17, maxLevel:24, rarity:'Rare', activePeriods:['dusk','night'], behaviour:'patrol', alphaChance:0.04 },
   ],
   'Tropical North': [
     { species:'Tropius', region:'Tropical North', habitat:'Rainforest canopy clearings', weight:12, minLevel:15, maxLevel:23, rarity:'Rare', activePeriods:['day'], weather:['Clear','Overcast','Rain'], behaviour:'roam' },
