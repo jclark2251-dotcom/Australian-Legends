@@ -78,3 +78,20 @@ Create original Australian Legends creature designs. Do not import proprietary P
 The game currently uses procedural Three.js creature models and terrain. A Wattlekit concept/model/rig was generated in connected cloud tools, but the Meshy export was blocked by the account's download allowance; it has not been added to the game. The Spline Tropical North scene is a separate prototype and is not yet part of the shipped game.
 
 The creature runtime supports manifest-driven animated GLB upgrades with automatic procedural fallback. No third-party GLB has been bundled yet. The next model milestone is a single exportable Wattlekit GLB, quality-checked and integrated end-to-end before scaling the workflow to the rest of the roster. The explorer still uses its procedural rig until a suitable original humanoid GLB is available.
+
+
+## Copyright-conscious original asset migration
+
+See [the asset licence audit](./asset-licence-audit.md) for the current source review and model-by-model approval status.
+
+The current game is still Pokémon-themed. Replacing its GLBs alone is not sufficient to clear copyright concerns: species names, character designs, franchise terminology, lore, move presentation and other derived content also need an originalisation pass. Keep the game playable while migrating in controlled milestones, but do not describe the current build as copyright-cleared.
+
+### Preferred model sources
+
+- **Gobkit free animal packs:** publisher states CC0 1.0; several GLBs include separate named idle, attack, dead and walk clips. Particularly useful Australian wildlife candidates include platypus, dingo, koala and Tasmanian devil. Download and QA each exact model before adding it.
+- **Mint 3D Creature Creator:** publisher states its nine rigged GLB starter creatures are CC0 1.0 and include Idle, Walk, Run and Jump clips. Its browser-based creator is a phone-accessible way to make original creature silhouettes.
+- **Poly Haven / Kenney:** continue using CC0 sources for environment materials and generic game props, verifying the exact asset page.
+
+### Animation integration notes
+
+Gobkit's GLBs use separate named clips, so use the clips provided by the GLB rather than attempting to extract frame ranges from one clip. The current runtime normalises clip names and can select idle/walk/run by name; add explicit attack/death handling as part of the battle animation milestone. If multiple encounter instances are changed to share a single loaded skinned scene, clone with Three.js `SkeletonUtils.clone()` so each skeleton animates independently.
