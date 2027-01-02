@@ -503,6 +503,8 @@ export default function App() {
     const ssaoPass=new SSAOPass(scene,camera,host.clientWidth,host.clientHeight);ssaoPass.kernelRadius=8;ssaoPass.minDistance=.004;ssaoPass.maxDistance=.16;ssaoPass.enabled=host.clientWidth>760;composer.addPass(ssaoPass);
     const bloomPass=new UnrealBloomPass(new THREE.Vector2(host.clientWidth,host.clientHeight),.2,.55,.84);composer.addPass(bloomPass);composer.addPass(new OutputPass());
     const clock=new THREE.Clock();
+    const cameraLookTarget=new THREE.Vector3();
+    const cameraLook=new THREE.Vector3();
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
@@ -521,40 +523,61 @@ export default function App() {
       else staminaRef.current=Math.min(100,staminaRef.current+dt*16);
       staminaUiClock.current+=dt;
       if(staminaUiClock.current>.15){staminaUiClock.current=0;setStamina(Math.round(staminaRef.current));}
-      const topSpeed=sprintingNow?8.2:5.1;
-      desired.multiplyScalar(length>.1?topSpeed*Math.min(1,length):0);
-      // Acceleration and braking avoid the abrupt, slippery movement of the prototype.
-      velocity.lerp(desired,1-Math.exp(-dt*(length>.1?11:15)));
+      const topSpeed=sprintingNow?7.35:4.65;
+      desired.multiplyScalar(length>.08?topSpeed*Math.min(1,length):0);
+      // Build speed progressively, with stronger braking and controlled direction changes.
+      const hasInput=length>.08;
+      const acceleration=hasInput?(sprintingNow?23:18):25;
+      const velocityDelta=desired.clone().sub(velocity);
+      const deltaLength=velocityDelta.length();
+      if(deltaLength>0)velocity.add(velocityDelta.multiplyScalar(Math.min(1,acceleration*dt/deltaLength)));
       player.position.addScaledVector(velocity,dt);
       player.position.x=THREE.MathUtils.clamp(player.position.x,-28,28);
       player.position.z=THREE.MathUtils.clamp(player.position.z,-48,22);
-      if(velocity.length()>.18){
+      const horizontalSpeed=Math.hypot(velocity.x,velocity.z);
+      if(horizontalSpeed>.12){
         const targetYaw=Math.atan2(velocity.x,velocity.z);
         const angle=THREE.MathUtils.euclideanModulo(targetYaw-player.rotation.y+Math.PI,Math.PI*2)-Math.PI;
-        player.rotation.y+=angle*Math.min(1,dt*13);
+        const turnRate=hasInput?10.5:7;
+        player.rotation.y+=angle*(1-Math.exp(-dt*turnRate));
       }
       const groundY=terrainHeightAt(player.position.x,player.position.z);
-      if(controls.current.jump&&player.position.y<=groundY+.025)jumpVelocity=5.2;
+      if(controls.current.jump&&player.position.y<=groundY+.04)jumpVelocity=5.0;
       controls.current.jump=false;
-      jumpVelocity-=13*dt;player.position.y=Math.max(groundY,player.position.y+jumpVelocity*dt);
+      jumpVelocity-=12.5*dt;
+      player.position.y=Math.max(groundY,player.position.y+jumpVelocity*dt);
       if(player.position.y<=groundY+.001)jumpVelocity=0;
-      const moveAmount=THREE.MathUtils.clamp(velocity.length()/topSpeed,0,1);
-      const moving=moveAmount>.035;
-      const gaitRate=sprintingNow?13:8.5;
-      const swing=moving?Math.sin(elapsed*gaitRate)*.55*moveAmount:Math.sin(elapsed*1.7)*.025;
-      (player.userData.legs as THREE.Group[]).forEach((leg,i)=>leg.rotation.x=swing*(i%2===0?1:-1));
-      (player.userData.arms as THREE.Group[]).forEach((arm,i)=>arm.rotation.x=-swing*(i%2===0?1:-1));
-      torso.scale.y=1+Math.sin(elapsed*2.2)*.012;
-      headGroup.rotation.x=moving?Math.sin(elapsed*gaitRate*2)*.025:Math.sin(elapsed*1.1)*.025;
-      headGroup.rotation.y=Math.sin(elapsed*.7)*.035;
+      const moveAmount=THREE.MathUtils.clamp(horizontalSpeed/topSpeed,0,1);
+      const gaitTarget=THREE.MathUtils.clamp(moveAmount*1.18,0,1);
+      const gaitBlend=THREE.MathUtils.damp(player.userData.gaitBlend??0,gaitTarget,12,dt);
+      player.userData.gaitBlend=gaitBlend;
+      // Drive the walk cycle by distance travelled, so footsteps stay in sync at every speed.
+      player.userData.gaitPhase=(player.userData.gaitPhase??0)+horizontalSpeed*dt*(sprintingNow?2.05:1.75);
+      const gaitPhase=player.userData.gaitPhase as number;
+      const stride=Math.sin(gaitPhase*2.0)*.52*gaitBlend;
+      const counterStride=Math.sin(gaitPhase*2.0+Math.PI)*.52*gaitBlend;
+      (player.userData.legs as THREE.Group[]).forEach((leg,i)=>{
+        leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,i===0?stride:counterStride,16,dt);
+      });
+      (player.userData.arms as THREE.Group[]).forEach((arm,i)=>{
+        arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,i===0?counterStride*.78:stride*.78,14,dt);
+      });
+      const footfall=Math.abs(Math.sin(gaitPhase*2.0))*gaitBlend;
+      const bodyBob=footfall*(sprintingNow?.055:.032);
+      torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.12,12,dt);
+      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow?.075:.035),9,dt);
+      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(gaitPhase*2)*.018*gaitBlend,10,dt);
+      headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
       wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}});
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
       const horizontal=Math.cos(cameraPitch)*cameraDistance;
       const offset=new THREE.Vector3(-Math.sin(cameraYaw)*horizontal,Math.sin(cameraPitch)*cameraDistance,Math.cos(cameraYaw)*horizontal);
-      camera.position.lerp(player.position.clone().add(offset),1-Math.exp(-dt*7.5));
-      const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.9,1.65+player.position.y,-Math.cos(cameraYaw)*1.9);
-      camera.lookAt(player.position.clone().add(lookAhead));
+      camera.position.lerp(player.position.clone().add(offset),1-Math.exp(-dt*6.2));
+      const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.65,1.62+player.position.y,-Math.cos(cameraYaw)*1.65);
+      cameraLookTarget.copy(player.position).add(lookAhead);
+      cameraLook.lerp(cameraLookTarget,1-Math.exp(-dt*8.5));
+      camera.lookAt(cameraLook);
       composer.render();
     };
     animate();
@@ -594,7 +617,6 @@ export default function App() {
       <span className="active-mon-mark">✦</span><span className="active-mon-copy"><strong>{activeMember.name} <small>Lv. {activeMember.level}</small></strong><i><b style={{width:activePercent+'%'}}/></i></span><span className="active-mon-hp">{activeMember.hp}/{activeMember.maxHp}</span>
     </button>
     {nearbySpecies&&(()=>{const encounter=wildRefs.current.find(entity=>entity.name===nearbySpecies);return <div className={'creature-tag'+(encounter?.alpha?' alpha-tag':'')}><span className="tag-dot"/>{encounter?.alpha?'ALPHA ':''}{nearbySpecies.toUpperCase()} <small>LV {encounter?.level??'?'}</small><small> · {encounter?.rarity?.toUpperCase()??'WILD'}</small></div>;})()}
-    <div className="camera-hint">DRAG TO LOOK · PINCH TO ZOOM</div>
     <div className="mobile-controls">
       <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
       <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
