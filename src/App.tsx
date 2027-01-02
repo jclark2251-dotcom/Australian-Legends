@@ -998,7 +998,7 @@ export default function App() {
           </div>}</>}
           {bagCategory==='Capture'&&<div className="item-list"><div className="bag-category-heading">CAPTURE EQUIPMENT <small>Select the ball used in the field and battle</small></div>{CAPTURE_BALLS.map(ball=><button key={ball} className={'ball-choice'+(selectedBall===ball?' selected':'')} disabled={ballInventory[ball]===0} onClick={()=>{setSelectedBall(ball);setMessage(ball+' selected for your next capture.');}}><span>{ball}</span><strong>{ballInventory[ball]}</strong>{ball==='Dusk Ball'&&<small>{gameHour>=6&&gameHour<18?'Night bonus only':'Night bonus active'}</small>}</button>)}</div>}
           {bagCategory==='Key Items'&&<div className="item-list"><div className="bag-category-heading">FIELD INFORMATION <small>Non-consumable expedition information</small></div><div className="bag-row"><span>Game time</span><strong>{String(gameHour).padStart(2,'0')}:00 · {gameHour>=6&&gameHour<18?'Day':'Night'}</strong></div><div className="bag-row"><span>Weather</span><strong>{weather}</strong></div><div className="bag-row"><span>Stamina</span><strong>{stamina}/100</strong></div></div>}
-        </div></div>:panel==='party'?<div className="collection-view">
+        </div>:panel==='party'?<div className="collection-view">
         <div className="collection-tabs"><button className={collectionTab==='party'?'selected':''} onClick={()=>{setCollectionTab('party');setSelectedPartyIndex(null);}}>ACTIVE PARTY <b>{party.length}/6</b></button><button className={collectionTab==='storage'?'selected':''} onClick={()=>{setCollectionTab('storage');setSelectedPartyIndex(null);}}>PASTURE <b>{Math.max(0,collection.length-party.length)}</b></button></div>
         {collectionTab==='party'?(selectedPartyIndex!==null&&party[selectedPartyIndex]?(()=>{const member=party[selectedPartyIndex];const species=SPECIES_DATA[member.name];const fieldInfo=FIELD_SPECIES.find(entry=>entry.name===member.name);const artwork=pokemonArtwork(member.name);const hpPercent=Math.max(0,Math.min(100,member.hp/member.maxHp*100));const calculatedStats=calculateStats(member);const strongestMove=member.moves.map(name=>MOVE_DATA[name]).filter(Boolean).sort((a,b)=>b.power-a.power)[0];return <div className="pokemon-detail">
           <div className="pokemon-detail-toolbar"><button className="detail-back" onClick={()=>setSelectedPartyIndex(null)}>‹ BACK TO PARTY</button><span>{selectedPartyIndex===activePartyIndex?'ACTIVE PARTNER':'PARTY MEMBER'}</span></div>
@@ -1022,7 +1022,7 @@ export default function App() {
             <div className="party-slot-info">
               <div className="party-name-line"><strong>{member.name}</strong><span className="party-level">Lv. {member.level}</span></div>
               <div className="party-hp-line"><span>HP</span><b className={hpPercent<=25?'critical':hpPercent<=50?'warning':''}><i style={{width:hpPercent+'%'}}/></b><small>{member.hp}/{member.maxHp}</small></div>
-              <div className="party-xp-line"><span>EXP</span><b><i style={{width:Math.max(0,Math.min(100,member.xp))+'%'}}/></b><small>{member.xp}/100</small></div>
+              <div className="party-xp-line"><span>EXP</span><b><i style={{width:experienceProgress(member).progress+'%'}}/></b><small>{member.xp}/{experienceProgress(member).totalForLevel}</small></div>
               <small className="party-type">{SPECIES_DATA[member.name]?.types.join(' / ')??'Original'}</small>
             </div>
             <span className="party-active-label">{index===activePartyIndex?'ACTIVE':'SELECT'}</span>
