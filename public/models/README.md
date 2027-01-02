@@ -7,3 +7,7 @@ Place optimised, original GLB 2.0 assets in `creatures/`, `characters/` or `envi
 No preview, generation task ID or inaccessible cloud model counts as an imported asset. Every model must pass the export, licence, visual-quality, animation and mobile-performance checks in [the asset pipeline guide](../../docs/3d-asset-pipeline.md) before it is added to this folder and enabled in the manifest.
 
 The runtime keeps the existing procedural creature visible if a GLB is absent or fails to load.
+
+## Asset attribution
+
+- **Sandshrew** (`creatures/sandshrew.glb`) by nguyenlouis32, sourced from [Sketchfab: Sandshrew](https://sketchfab.com/3d-models/sandshrew-33e7712a060a4d398cc7753f0aff3024), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Credit is retained here for redistribution.
