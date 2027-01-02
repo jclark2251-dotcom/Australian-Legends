@@ -24,15 +24,28 @@ async function validateManifest() {
       continue;
     }
     for (const [name, entry] of Object.entries(entries)) {
-      if (!entry || typeof entry.src !== 'string' || !entry.src.startsWith('/models/') || !entry.src.toLowerCase().endsWith('.glb') || entry.src.includes('..')) {
-        errors.push(`public/models/manifest.json: ${category}.${name} must reference a safe /models/*.glb path`);
+      if (!entry || typeof entry.src !== 'string') {
+        errors.push(`public/models/manifest.json: ${category}.${name}.src must be a string`);
+        continue;
+      }
+      const isLocal = entry.src.startsWith('/models/') && entry.src.toLowerCase().endsWith('.glb') && !entry.src.includes('..');
+      let isPinnedPokemonAsset = false;
+      try {
+        const url = new URL(entry.src);
+        isPinnedPokemonAsset = url.protocol === 'https:' && url.hostname === 'raw.githubusercontent.com' &&
+          /^\\/Pokemon-3D-api\\/assets\\/[a-f0-9]{40}\\/models\\/opt\\/regular\\/\\d+\\.glb$/.test(url.pathname) && !url.search && !url.hash;
+      } catch {}
+      if (!isLocal && !isPinnedPokemonAsset) {
+        errors.push(`public/models/manifest.json: ${category}.${name} must reference a local model or pinned Pokemon-3D-api regular model URL`);
         continue;
       }
       if (entry.scale !== undefined && (!Number.isFinite(entry.scale) || entry.scale <= 0)) errors.push(`public/models/manifest.json: ${category}.${name}.scale must be a positive number`);
       if (entry.animations !== undefined && (typeof entry.animations !== 'object' || Array.isArray(entry.animations))) errors.push(`public/models/manifest.json: ${category}.${name}.animations must be an object`);
       for (const [state, clip] of Object.entries(entry.animations ?? {})) if (typeof clip !== 'string' || !clip.trim()) errors.push(`public/models/manifest.json: ${category}.${name}.animations.${state} must be a non-empty clip name`);
-      const assetPath = path.resolve('public', entry.src.slice(1));
-      try { await stat(assetPath); referencedAssets.add(assetPath); } catch { errors.push(`public/models/manifest.json: ${category}.${name} asset not found at ${entry.src}`); }
+      if (isLocal) {
+        const assetPath = path.resolve('public', entry.src.slice(1));
+        try { await stat(assetPath); referencedAssets.add(assetPath); } catch { errors.push(`public/models/manifest.json: ${category}.${name} asset not found at ${entry.src}`); }
+      }
     }
   }
 }

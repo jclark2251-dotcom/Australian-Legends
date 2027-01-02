@@ -11,3 +11,10 @@ The runtime keeps the existing procedural creature visible if a GLB is absent or
 ## Asset attribution
 
 - **Sandshrew** (`creatures/sandshrew.glb`) by nguyenlouis32, sourced from [Sketchfab: Sandshrew](https://sketchfab.com/3d-models/sandshrew-33e7712a060a4d398cc7753f0aff3024), licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Credit is retained here for redistribution.
+
+
+## Personal prototype: remote Pokémon models
+
+The creature manifest references selected regular-form GLBs from [Pokemon-3D-api/assets](https://github.com/Pokemon-3D-api/assets), pinned to commit a363e1b8e30102bdb8ec295f27644b867366aa8e. The models are fetched directly from raw.githubusercontent.com at runtime and are not copied into this repository. Wattlekit remains locally hosted.
+
+**Rights notice:** the upstream README states that all 3D assets are property of Nintendo/Creatures Inc./GAME FREAK inc. Its MIT licence applies to the repository's software/documentation, not those model assets. This is a personal-prototype integration, not rights clearance or permission to redistribute. The GitHub repository and hosted web app may be publicly accessible, so remote hosting does not make the models private.

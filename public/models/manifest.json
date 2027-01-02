@@ -8,32 +8,144 @@
         "animationProfile": "static"
       },
       "Cyndaquil": {
-        "src": "/models/creatures/cyndaquil_pokemon.glb",
-        "groundToFloor": true,
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/155.glb",
         "heightMeters": 0.5,
         "heightVariation": 0.04,
+        "groundToFloor": true,
         "animationProfile": "static"
       },
       "Sandslash": {
-        "src": "/models/creatures/sandslash.glb",
-        "groundToFloor": true,
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/28.glb",
         "heightMeters": 1,
         "heightVariation": 0.04,
-        "animationProfile": "biped"
+        "groundToFloor": true,
+        "animationProfile": "static"
       },
       "Sandshrew": {
-        "src": "/models/creatures/sandshrew.glb",
-        "groundToFloor": true,
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/27.glb",
         "heightMeters": 0.6,
         "heightVariation": 0.04,
-        "animationProfile": "biped"
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Psyduck": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/54.glb",
+        "heightMeters": 0.8,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Kangaskhan": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/115.glb",
+        "heightMeters": 2.2,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Quilava": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/156.glb",
+        "heightMeters": 0.9,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Typhlosion": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/157.glb",
+        "heightMeters": 1.7,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Pelipper": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/279.glb",
+        "heightMeters": 1.2,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Wailmer": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/320.glb",
+        "heightMeters": 2,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Trapinch": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/328.glb",
+        "heightMeters": 0.7,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Vibrava": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/329.glb",
+        "heightMeters": 1.1,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Flygon": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/330.glb",
+        "heightMeters": 2,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Cacnea": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/331.glb",
+        "heightMeters": 0.4,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Cacturne": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/332.glb",
+        "heightMeters": 1.3,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Tropius": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/357.glb",
+        "heightMeters": 2,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Croagunk": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/453.glb",
+        "heightMeters": 0.7,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Sandile": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/551.glb",
+        "heightMeters": 0.7,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Krokorok": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/552.glb",
+        "heightMeters": 1,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Krookodile": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/553.glb",
+        "heightMeters": 1.5,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
       }
     },
     "characters": {},
     "environment": {}
   },
   "entrySchema": {
-    "src": "Absolute public path under /models/, ending in .glb",
+    "src": "Local /models/*.glb path or pinned HTTPS raw.githubusercontent.com URL from Pokemon-3D-api/assets regular models",
     "scale": "Optional positive uniform scale multiplier applied before Pokédex height fitting",
     "heightMeters": "Optional target in-world height in metres, matched against measured GLB bounds",
     "heightVariation": "Optional per-individual proportional size variation, capped at 0.12",
@@ -46,10 +158,11 @@
     "animationProfile": "Optional procedural animation profile: quadruped, biped or static"
   },
   "notes": [
-    "Only add original or properly licensed assets.",
-    "Creature entries are keyed by the exact in-game species name.",
-    "The runtime loader keeps the procedural species model visible if an asset is absent or fails to load.",
-    "GLB assets should include a sensible ground origin and named Idle, Walk and Run clips where available.",
-    "Sandshrew and Sandslash use their embedded skeleton joints for procedural locomotion when no baked animation clips are present."
+    "Wattlekit remains the locally hosted custom model.",
+    "Selected regular-form models are fetched from a pinned commit of Pokemon-3D-api/assets at runtime; model binaries are not copied into this repository.",
+    "The upstream repository states its model assets are property of Nintendo/Creatures Inc./GAME FREAK inc.; its MIT licence does not license those model assets.",
+    "Animation clips are selected by name when present; the upstream README does not guarantee that every GLB contains clips.",
+    "Each GLB download is cached and each encounter receives a SkeletonUtils clone so its skeleton can animate independently.",
+    "Procedural species models remain visible if a remote model fails to load."
   ]
 }

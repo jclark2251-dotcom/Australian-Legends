@@ -66,3 +66,12 @@ Replacing 3D models alone does not make a Pokémon-themed game copyright-safe. T
 ## Approval gate
 
 No candidate is production-approved until its exact source, licence, binary file, model quality, animation clips and mobile performance have all been checked. This audit records candidates, not completed imports.
+
+
+## User-selected personal prototype exception (2027-01-02)
+
+The project owner has chosen to use selected regular-form GLB models from https://github.com/Pokemon-3D-api/assets for a personal, non-commercial prototype. The game references immutable commit a363e1b8e30102bdb8ec295f27644b867366aa8e via raw.githubusercontent.com rather than copying model binaries into this repository.
+
+This is a technical integration choice, **not a copyright licence or legal clearance**. The upstream README explicitly says the 3D assets are property of Nintendo/Creatures Inc./GAME FREAK inc.; its MIT licence covers the repository software and documentation, not the underlying Pokémon models. Public GitHub source and a publicly reachable Cloudflare web app can make the models accessible to others even if the owner does not intend to distribute them. Do not claim this arrangement is private or legally cleared. Obtain permission or replace the models before any public release or sharing.
+
+The runtime only allows pinned regular-form URLs from this exact repository and commit. It caches each downloaded GLB and uses skeleton-aware clones for separate encounter instances. Local Wattlekit remains unchanged.

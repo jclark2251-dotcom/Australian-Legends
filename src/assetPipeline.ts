@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 type CreatureEntity = { name: string; group: THREE.Group };
 type CreatureAssetEntry = {
@@ -36,10 +37,11 @@ type CreatureAnimationState = {
 };
 
 const loader = new GLTFLoader();
+loader.setCrossOrigin('anonymous');
+const assetCache = new Map<string, Promise<GLTF>>();
 const normalise = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function configureModel(gltf: GLTF, entry: CreatureAssetEntry) {
-  const model = gltf.scene;
+function configureModel(model: THREE.Group, entry: CreatureAssetEntry) {
   const scale = Number.isFinite(entry.scale) && (entry.scale ?? 0) > 0 ? entry.scale! : 1;
   model.scale.setScalar(scale);
   model.position.y = Number.isFinite(entry.yOffset) ? entry.yOffset! : 0;
@@ -102,7 +104,17 @@ function buildRig(model: THREE.Group): RigPart[] {
   return rig;
 }
 
-/** Upgrade only species with a valid manifest entry. Failed or absent assets leave the procedural fallback untouched. */
+function isAllowedAssetSource(src: string) {
+  if (src.startsWith('/models/')) return src.toLowerCase().endsWith('.glb') && !src.includes('..');
+  try {
+    const url = new URL(src);
+    return url.protocol === 'https:' && url.hostname === 'raw.githubusercontent.com' &&
+      /^\/Pokemon-3D-api\/assets\/[a-f0-9]{40}\/models\/opt\/regular\/\d+\.glb$/.test(url.pathname) &&
+      !url.search && !url.hash;
+  } catch { return false; }
+}
+
+/** Upgrade species from local assets or pinned models in the selected upstream repository. */
 export async function loadCreatureAssets(entities: CreatureEntity[], isActive: () => boolean) {
   const response = await fetch('/models/manifest.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error(`Model manifest request failed: ${response.status}`);
@@ -110,11 +122,13 @@ export async function loadCreatureAssets(entities: CreatureEntity[], isActive: (
   const entries = manifest.models?.creatures ?? {};
   await Promise.all(entities.map(async entity => {
     const entry = entries[entity.name];
-    if (!entry?.src || !entry.src.startsWith('/models/')) return;
+    if (!entry?.src || !isAllowedAssetSource(entry.src)) return;
     try {
-      const gltf = await loader.loadAsync(entry.src);
+      let request = assetCache.get(entry.src);
+      if (!request) { request = loader.loadAsync(entry.src); assetCache.set(entry.src, request); }
+      const gltf = await request;
       if (!isActive()) return;
-      const model = configureModel(gltf, entry);
+      const model = configureModel(SkeletonUtils.clone(gltf.scene) as THREE.Group, entry);
       const fallback = entity.group.children.slice();
       fallback.forEach(child => { child.visible = false; });
       entity.group.add(model);

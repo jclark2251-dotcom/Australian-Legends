@@ -95,3 +95,10 @@ The current game is still Pokémon-themed. Replacing its GLBs alone is not suffi
 ### Animation integration notes
 
 Gobkit's GLBs use separate named clips, so use the clips provided by the GLB rather than attempting to extract frame ranges from one clip. The current runtime normalises clip names and can select idle/walk/run by name; add explicit attack/death handling as part of the battle animation milestone. If multiple encounter instances are changed to share a single loaded skinned scene, clone with Three.js `SkeletonUtils.clone()` so each skeleton animates independently.
+
+
+## Remote model source for the personal prototype
+
+Selected regular-form models are referenced from immutable commit a363e1b8e30102bdb8ec295f27644b867366aa8e of [Pokemon-3D-api/assets](https://github.com/Pokemon-3D-api/assets). The game downloads those GLBs at runtime from raw.githubusercontent.com; the model binaries are not copied into this repository. The loader allowlists only pinned URLs from that repository, caches each GLB download, and uses SkeletonUtils.clone() so each encounter has an independent skeleton and animation mixer. Animation clips are detected by name if present; the upstream README does not guarantee that every model has clips. Procedural fallbacks remain available.
+
+**Rights limitation:** upstream states that its model assets are Nintendo/Creatures Inc./GAME FREAK inc. property. The repository MIT licence does not license those models. This is a personal-prototype integration, not permission or legal clearance for public release or redistribution. Public GitHub and Cloudflare hosting can make the models accessible to others.
