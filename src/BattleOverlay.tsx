@@ -20,8 +20,8 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
  const dodgeRef=useRef(false),guardRef=useRef(false),enemyRef=useRef(100),tickRef=useRef(0),attackDownRef=useRef(initialParty[initialIndex]?.ability==='Intimidate'),enemyDefenseDownRef=useRef(false),enemyAccuracyDownRef=useRef(false),playerAttackDownRef=useRef(false),criticalRef=useRef(false),enemyFlinchRef=useRef(false);
  const active=party[activeIndex]??party[0]??createPartyMember('Wattlekit');
  const playerSpecies=SPECIES_DATA[active.name]??SPECIES_DATA.Wattlekit;
- const playerStats=calculateStats(active);
- const enemyStats=calculateStats(enemyIndividual);
+ const playerStats=useMemo(()=>calculateStats(active),[active]);
+ const enemyStats=useMemo(()=>calculateStats(enemyIndividual),[enemyIndividual]);
  const enemySpecies=SPECIES_DATA[enemyName]??SPECIES_DATA.Dustimp;
  const [enemyAbility]=useState(()=>{const abilities=enemySpecies.abilities;const available=abilities.length===3?abilities.slice(0,2):abilities;return available[Math.floor(Math.random()*available.length)];});
  useEffect(()=>{playerAttackDownRef.current=enemyAbility==='Intimidate';},[enemyAbility]);
@@ -37,11 +37,11 @@ export default function BattleOverlay({party:initialParty,activeIndex:initialInd
    if(enemyFlinchRef.current){enemyFlinchRef.current=false;setMessage(enemyName+' flinched and could not attack!');return;}
    if(playerStatus==='sleep'||playerStatus==='freeze'){setMessage(active.name+(playerStatus==='sleep'?' is asleep and cannot move!':' is frozen solid!'));if(playerStatus==='sleep'&&Math.random()<.34){setPlayerStatus('none');updateActive({status:'none'});}return;}
    if(playerStatus==='paralysis'&&Math.random()<.25){setMessage(active.name+' is paralysed and cannot move!');return;}
-   if(playerStatus==='poison'||playerStatus==='burn'){const chip=Math.max(1,Math.floor(active.maxHp*(playerStatus==='poison'?.08:.06)));updateActive({hp:Math.max(0,active.hp-chip)});setMessage(active.name+' is hurt by '+playerStatus+'!');}
+   let statusChip=0;if(playerStatus==='poison'||playerStatus==='burn'){statusChip=Math.max(1,Math.floor(active.maxHp*(playerStatus==='poison'?.08:.06)));setMessage(active.name+' is hurt by '+playerStatus+'!');}
    if(playerStatus==='confusion'&&Math.random()<.33){const selfDamage=Math.max(1,Math.floor(playerStats.attack/7));updateActive({hp:Math.max(0,active.hp-selfDamage)});setMessage(active.name+' hurt itself in its confusion!');return;}
    const enemyMoves=getMovesForLevel(enemyName,enemyLevel).filter(move=>move.power>0);const enemyMove=enemyMoves[Math.floor(Math.random()*enemyMoves.length)]??MOVE_DATA.Tackle;
    const incomingStab=enemySpecies.types.includes(enemyMove.type)?1.5:1;const incomingEffect=typeMultiplier(enemyMove.type,playerSpecies.types);const enemyAbilityBoost=enemyAbility==='Sheer Force'&&['Bite','Sand Tomb','Crunch','Astonish'].includes(enemyMove.name)?1.3:1;const enemyAttack=enemyMove.category==='Physical'?enemyStats.attack:enemyStats.specialAttack;const playerDefence=enemyMove.category==='Physical'?playerStats.defense:playerStats.specialDefense;const formula=enemyMove.power?(((2*enemyLevel/5+2)*enemyMove.power*enemyAttack/Math.max(1,playerDefence))/50+2):7;let damage=enemyMove.power?Math.max(1,Math.round(formula*.72*incomingStab*incomingEffect*enemyAbilityBoost*(enemyAlpha?1.35:1))):7;if(playerStatus==='burn'&&enemyMove.category==='Physical')damage=Math.ceil(damage*.5);let absorbHeal=0;if((active.ability==='Levitate'&&enemyMove.type==='Ground')||incomingEffect===0)damage=0;
-   if(attackDownRef.current)damage=Math.round(damage*.8);if(enemyAccuracyDownRef.current&&Math.random()<.25)damage=0;
+   damage+=statusChip;if(attackDownRef.current)damage=Math.round(damage*.8);if(enemyAccuracyDownRef.current&&Math.random()<.25)damage=0;
    if(dodgeRef.current){damage=0;dodgeRef.current=false;setDodging(false);setMessage('Perfect dodge! '+enemyMove.name+' missed.');}
    else if(guardRef.current){damage=Math.ceil(damage*.35);guardRef.current=false;setMessage('Your guard reduced the incoming damage.');}
    else if(damage===0&&enemyAccuracyDownRef.current)setMessage(enemyName+' missed after its accuracy was reduced.');
