@@ -387,3 +387,8 @@ html,body,#root,.game-shell{overscroll-behavior:none}
 }
 
 .battle-status{display:inline-flex;align-self:center;padding:3px 7px;border-radius:6px;background:#a44e3b;color:#fff1dc!important;font:700 7px 'Space Grotesk';letter-spacing:.7px}
+
+/* Encounter ecosystem and expanded satchel */
+.bag-subtitle{padding:10px 2px 2px;color:#e4c77f;font:700 8px 'Space Grotesk';letter-spacing:1px}
+.ball-choice{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 10px;border:1px solid #ffffff20;border-radius:8px;background:#ffffff09;color:#eee5d2;text-align:left;font:700 9px 'Space Grotesk'}
+.ball-choice strong{margin-left:auto;color:#e8c77f}.ball-choice small{color:#aebfac;font-size:7px}.ball-choice.selected{border-color:#e5c47c;background:#d9b66f22}.ball-choice:disabled{opacity:.35}.berry-button{background:#8aaf78;border-color:#b5d39c}
