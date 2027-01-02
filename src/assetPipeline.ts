@@ -6,6 +6,7 @@ type CreatureAssetEntry = {
   src: string;
   scale?: number;
   yOffset?: number;
+  groundToFloor?: boolean;
   animations?: Record<string, string>;
 };
 type CreatureManifest = {
@@ -26,6 +27,10 @@ function configureModel(gltf: GLTF, entry: CreatureAssetEntry) {
   const scale = Number.isFinite(entry.scale) && (entry.scale ?? 0) > 0 ? entry.scale! : 1;
   model.scale.setScalar(scale);
   model.position.y = Number.isFinite(entry.yOffset) ? entry.yOffset! : 0;
+  if (entry.groundToFloor) {
+    const bounds = new THREE.Box3().setFromObject(model);
+    if (!bounds.isEmpty() && Number.isFinite(bounds.min.y)) model.position.y -= bounds.min.y;
+  }
   model.traverse(object => {
     if (!(object instanceof THREE.Mesh)) return;
     object.castShadow = true;
