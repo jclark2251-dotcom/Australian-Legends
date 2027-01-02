@@ -219,6 +219,14 @@ export default function App() {
         const rock=mesh(makeSandstone(seed+layer*.43),rockMaterials[Math.floor(Math.abs(seed*13+layer*3))%rockMaterials.length],group,(layer%2-.5)*size*.12,height*.42-layer*.035,((layer%3)-1)*size*.08);
         rock.scale.set(size*(.76-layer*.11)*(1+.13*Math.sin(seed+layer)),height,size*(.62-layer*.07)*(1+.1*Math.cos(seed*2+layer)));
         rock.rotation.set(.08*Math.sin(seed+layer),seed*.63+layer*.31,.08*Math.cos(seed*1.4+layer));
+        // A few outcrops have a broken side shelf, creating more varied silhouettes
+        // and a readable lip for the mantle interaction.
+        if(layer===0&&Math.abs(Math.sin(seed*1.37))>.38){
+          const side=Math.sin(seed*2.17)>=0?1:-1;
+          const shelf=mesh(makeSandstone(seed+91.7),rockMaterials[Math.floor(Math.abs(seed*5+2))%rockMaterials.length],group,side*size*.48,height*.62,-size*.08);
+          shelf.scale.set(size*.42,height*.48,size*.55);
+          shelf.rotation.set(.06*Math.sin(seed),seed*.41,.09*side);
+        }
       }
       rockColliders.push({x,z,radius:size*.78,topY:base+size*.48});
       return group;
@@ -558,7 +566,7 @@ export default function App() {
       for(const rock of rockColliders){
         const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
         const rise=rock.topY-groundY;
-        if(distance<=rock.radius+1.05&&rise>.42&&rise<=2.15&&(!climbCandidate||distance<climbCandidate.distance)){
+        if(distance<=rock.radius+1.05&&rise>.42&&rise<=2.15&&player.position.y<rock.topY-.2&&(!climbCandidate||distance<climbCandidate.distance)){
           climbCandidate={...rock,distance};
         }
       }
@@ -605,7 +613,7 @@ export default function App() {
         torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.24*Math.sin(Math.PI*t),10,dt);
         if(t>=1){
           climbState=null;setNearbyClimb(false);climbPromptVisible=false;
-          player.position.y=climbState?.toY??groundY;
+          player.position.y=groundY;
           setMessage('You reached the top.');
         }
       }
