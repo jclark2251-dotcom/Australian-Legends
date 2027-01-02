@@ -122,7 +122,7 @@ export const awardEffortValues=(member:PartyMember,defeatedSpecies:string):Party
  Object.entries(earned).forEach(([key,value])=>{const stat=key as StatName;const amount=Math.min(value??0,Math.max(0,252-evs[stat]),Math.max(0,510-total));evs[stat]+=amount;total+=amount;});
  return {...member,evs};
 };
-export const experienceForLevel=(level:number)=>Math.pow(Math.max(1,Math.min(100,level)),3);
+export const experienceForLevel=(level:number)=>{const bounded=Math.max(1,Math.min(100,level));return bounded===1?0:Math.pow(bounded,3);};
 export const experienceToNextLevel=(level:number)=>Math.max(0,experienceForLevel(Math.min(100,level+1))-experienceForLevel(level));
 export const experienceProgress=(member:PartyMember)=>{const current=member.totalXp??experienceForLevel(member.level)+member.xp;const start=experienceForLevel(member.level);const needed=experienceToNextLevel(member.level);return {current,totalForLevel:needed,progress:Math.max(0,Math.min(100,needed?((current-start)/needed)*100:100)),remaining:Math.max(0,experienceForLevel(Math.min(100,member.level+1))-current)};};
 
