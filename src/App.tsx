@@ -591,6 +591,50 @@ export default function App() {
         sphere(g,baby,.15,1.34,.61,.075,.14,.065);
         eyes(g,[-.075,.075],1.18,.75,.025,'#3b4945');
         sphere(g,inner,0,1.0,.72,.13,.1,.035);
+      }else if(name==='Psyduck'){
+        const yellow='#e7c94e',bill='#d98c32',feet='#c87d2d',tuft='#f1d96b';
+        // A round yellow duck with its signature bill, three head tufts and webbed feet.
+        sphere(g,yellow,0,.82,0,.58,.66,.52,24);sphere(g,yellow,0,1.52,.16,.48,.5,.45,24);
+        sphere(g,bill,0,1.34,.57,.25,.17,.25,16);sphere(g,'#8f4e24',0,1.27,.73,.16,.025,.08,12);
+        eyes(g,[-.2,.2],1.57,.535,.07,'#30291e');
+        for(let i=-1;i<=1;i++)cone(g,tuft,i*.12,2.0,.04,.09,.38,i*.2);
+        for(const side of [-1,1]){capsule(g,yellow,side*.55,.9,.08,.12,.38,side*.65);sphere(g,yellow,side*.68,.7,.22,.13,.12,.16);capsule(g,feet,side*.2,.16,.12,.09,.18);sphere(g,feet,side*.2,.08,.25,.16,.045,.18);}
+      }else if(name==='Croagunk'){
+        const blue='#4e9ca5',dark='#294e55',orange='#e9a04a',cream='#d7d0a6';
+        // Compact frog fighter with orange cheek sacs and dark finger markings.
+        sphere(g,blue,0,.78,0,.53,.63,.45,24);sphere(g,blue,0,1.43,.08,.47,.43,.4,24);
+        sphere(g,orange,-.43,1.38,.19,.18,.2,.17);sphere(g,orange,.43,1.38,.19,.18,.2,.17);
+        eyes(g,[-.19,.19],1.55,.42,.065,'#d9e2d0');
+        sphere(g,dark,0,1.27,.47,.24,.07,.045);
+        for(const side of [-1,1]){capsule(g,blue,side*.57,.93,.02,.12,.39,side*.55);for(let finger=0;finger<3;finger++)sphere(g,dark,side*(.65+finger*.055),.72,.2+finger*.1,.055,.07,.06,10);capsule(g,blue,side*.22,.25,.02,.11,.28);sphere(g,dark,side*.22,.12,.16,.14,.06,.2);}
+        sphere(g,cream,0,.65,.43,.24,.2,.05);
+      }else if(name==='Pelipper'){
+        const white='#e8e6d7',blue='#4c91a7',yellow='#e3b84e',dark='#314b54';
+        // Broad-winged seabird with an oversized pouch-like bill and yellow feet.
+        sphere(g,white,0,.98,-.02,.58,.67,.48,24);sphere(g,white,0,1.67,.02,.42,.39,.38,20);
+        sphere(g,yellow,0,1.46,.48,.46,.3,.5,20);sphere(g,'#bd8538',0,1.31,.72,.35,.09,.25,16);
+        eyes(g,[-.2,.2],1.75,.36,.055,'#263b43');
+        for(const side of [-1,1]){const wing=sphere(g,blue,side*.72,1.12,-.02,.25,.13,.67);wing.rotation.z=side*-.16;capsule(g,yellow,side*.22,.24,.02,.075,.22);sphere(g,yellow,side*.22,.12,.2,.14,.05,.22);}
+        const tail=cone(g,blue,0,.9,-.72,.2,.55,Math.PI);tail.rotation.x=Math.PI/2;
+        sphere(g,dark,0,2.03,-.08,.08,.1,.08,12);
+      }else if(name==='Tropius'){
+        const green='#6d9c56',light='#9abf69',leaf='#397c49',yellow='#e6c94d',brown='#806346';
+        // Long-necked rainforest herbivore with a broad leaf canopy and hanging fruit.
+        sphere(g,green,0,.92,-.05,.75,.72,.95,24);sphere(g,light,0,.62,.56,.56,.37,.42);
+        capsule(g,green,0,1.75,.38,.25,.95,-.12);sphere(g,green,0,2.28,.46,.36,.34,.38);
+        eyes(g,[-.16,.16],2.32,.77,.045,'#514b37');
+        for(const side of [-1,1]){const wing=sphere(g,leaf,side*.64,1.36,-.12,.52,.1,.83);wing.rotation.z=side*-.24;for(let i=0;i<2;i++)sphere(g,yellow,side*.19,1.48-i*.2,.79,.11,.17,.1,12);capsule(g,green,side*.43,.38,.04,.16,.42);capsule(g,brown,side*.29,.12,.1,.12,.17);}
+        for(let i=0;i<3;i++)sphere(g,leaf,(i-1)*.25,2.72,-.05,.17,.06,.46,14);
+        const tail=cone(g,green,0,.82,-1.03,.18,.75,Math.PI);tail.rotation.x=Math.PI/2;
+      }else if(name==='Wailmer'){
+        const blue='#559dbd',dark='#34718e',white='#d9e7e8',spot='#8bc0d1';
+        // Large rounded whale Pokémon with pale underside, side fins and tail flukes.
+        sphere(g,blue,0,.92,0,.91,.76,1.03,28);sphere(g,white,0,.52,.12,.72,.28,.78,24);
+        sphere(g,blue,0,1.63,-.04,.12,.06,.12,12);
+        for(const side of [-1,1]){const fin=sphere(g,dark,side*.78,.74,-.2,.3,.11,.48,16);fin.rotation.z=side*.3;sphere(g,spot,side*.38,1.35,.46,.11,.08,.08,12);}
+        const tail=mesh(new THREE.SphereGeometry(.38,14,10),material(blue),g,0,.92,-1.02);tail.scale.set(1,.15,.65);
+        for(const side of [-1,1]){const fluke=sphere(g,dark,side*.29,.94,-1.31,.36,.1,.3,14);fluke.rotation.y=side*.35;}
+        eyes(g,[-.52,.52],1.18,.72,.055,'#172d39');
       }
       g.userData.species=name;return g;
     };
@@ -621,7 +665,7 @@ export default function App() {
       const point=spawnPoints[index%spawnPoints.length];
       const group=makeWildModel(definition.species);
       group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
-      const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:1;
+      const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:definition.species==='Tropius'?1.28:definition.species==='Wailmer'?1.3:definition.species==='Pelipper'?1.08:1;
       group.scale.setScalar(baseScale*(alpha?1.28:1));
       scene.add(group);
       const marker=mesh(new THREE.TorusGeometry(definition.species==='Kangaskhan'?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:shiny?'#5ee7ff':alpha?'#ff744f':definition.species==='Cacnea'?'#a7d58a':'#ffe29a'}),scene,point.x,.08,point.z);
