@@ -662,8 +662,8 @@ export default function App() {
           }
           if(nearest){
             const dx=player.position.x-nearest.x,dz=player.position.z-nearest.z,c=Math.cos(nearest.angle),sn=Math.sin(nearest.angle);
-            const lx=dx*c-dz*sn,lz=dx*sn+dz*c,length=Math.max(.001,Math.hypot(lx/nearest.rx,lz/nearest.rz));
-            const safeX=(lx/length/nearest.rx)*(nearest.rx+.14),safeZ=(lz/length/nearest.rz)*(nearest.rz+.14);
+            const lx=dx*c-dz*sn,lz=dx*sn+dz*c,nx=lx/nearest.rx,nz=lz/nearest.rz,a=Math.atan2(nz,nx),edge=1+Math.sin(a*3+nearest.shapeSeed)*.065+Math.cos(a*5-nearest.shapeSeed)*.035,length=Math.max(.001,Math.hypot(nx,nz));
+            const safeX=(nx/length)*(1.14*edge)*nearest.rx,safeZ=(nz/length)*(1.14*edge)*nearest.rz;
             player.position.x=nearest.x+safeX*c+safeZ*sn;
             player.position.z=nearest.z-safeX*sn+safeZ*c;
           }else{player.position.x=previousX;player.position.z=previousZ;}
