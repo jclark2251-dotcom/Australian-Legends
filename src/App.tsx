@@ -297,6 +297,7 @@ export default function App() {
     const leafMaterial=(colour:string)=>new THREE.MeshPhysicalMaterial({color:colour,roughness:.88,sheen:.32,sheenColor:new THREE.Color('#a9c58b'),sheenRoughness:.78,side:THREE.DoubleSide});
     const leafA=leafMaterial(tropical?'#315e3d':'#536f55'),leafB=leafMaterial(tropical?'#4e7c48':'#78906a'),leafC=leafMaterial(tropical?'#244d38':'#3f604d'),leafD=leafMaterial(tropical?'#7b9a55':'#8b966d'),leafE=leafMaterial(tropical?'#47704b':'#657d61');
     const swayingTrees:Array<{group:THREE.Group;phase:number;strength:number}>=[];
+    const swayingScrub:Array<{group:THREE.Group;phase:number;strength:number}>=[];
     for(let i=0;i<(tropical?92:54);i++){
       const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
@@ -324,7 +325,7 @@ export default function App() {
     for(let i=0;i<(tropical?430:245);i++){
       const x=(worldRandom()-.5)*96,z=(worldRandom()-.5)*96;
       if(Math.abs(x)<5&&z>-12&&z<8)continue;
-      const bush=new THREE.Group();bush.position.set(x,terrainHeightAt(x,z),z);bush.rotation.y=worldRandom()*Math.PI;scene.add(bush);
+      const bush=new THREE.Group();bush.position.set(x,terrainHeightAt(x,z),z);bush.rotation.y=worldRandom()*Math.PI;scene.add(bush);swayingScrub.push({group:bush,phase:worldRandom()*Math.PI*2,strength:.018+worldRandom()*.025});
       const blades=5+Math.floor(worldRandom()*5);
       for(let j=0;j<blades;j++){
         const angle=j/blades*Math.PI*2+worldRandom()*.5;
@@ -830,7 +831,8 @@ export default function App() {
       if(!active)return;
       requestAnimationFrame(animate);
       const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;hazeUniforms.uTime.value=elapsed;skyMaterial.uniforms.uTime.value=elapsed;const hour=worldClockRef.current;const nightTarget=hour<5||hour>=20?1:hour>=6&&hour<18?0:.5;const nightValue=nightTarget;skyMaterial.uniforms.uNight.value=THREE.MathUtils.damp(skyMaterial.uniforms.uNight.value,nightValue,1.8,dt);const weatherNow=weatherRef.current;const weatherDim=weatherNow==='Rain'?.62:weatherNow==='Overcast'?.78:weatherNow==='Dust'?.82:1;sun.intensity=THREE.MathUtils.damp(sun.intensity,(nightTarget?.22:3.1)*weatherDim,1.5,dt);fill.intensity=THREE.MathUtils.damp(fill.intensity,nightTarget?.24:.88,1.5,dt);worldFog.density=THREE.MathUtils.damp(worldFog.density,weatherNow==='Rain'?.014:weatherNow==='Dust'?.012:nightTarget?.011:.0085,1.2,dt);(waterOverlay.material as THREE.ShaderMaterial).uniforms.uTime.value=elapsed;waterRipples.forEach(ripple=>{const phase=(elapsed*.22+ripple.userData.phase)%(Math.PI*2);const scale=.68+phase*.34;ripple.scale.set(scale*1.35,scale*.72,1);(ripple.material as THREE.MeshBasicMaterial).opacity=.16*(1-phase/(Math.PI*2));});
-      swayingTrees.forEach(({group,phase,strength})=>{group.rotation.z=Math.sin(elapsed*.48+phase)*strength;group.rotation.x=Math.cos(elapsed*.37+phase)*strength*.55;});
+      const windStrength=weatherNow==='Rain'?1.8:weatherNow==='Dust'?2.2:weatherNow==='Overcast'?1.25:1;swayingTrees.forEach(({group,phase,strength})=>{group.rotation.z=Math.sin(elapsed*.48+phase)*strength*windStrength;group.rotation.x=Math.cos(elapsed*.37+phase)*strength*.55*windStrength;});
+      swayingScrub.forEach(({group,phase,strength})=>{group.rotation.z=Math.sin(elapsed*1.05+phase)*strength*windStrength;group.rotation.x=Math.cos(elapsed*.82+phase)*strength*.55*windStrength;});
       const keyboardX=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
       const keyboardY=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
       const inputX=keyboardX!==0?keyboardX:controls.current.x,inputY=keyboardY!==0?keyboardY:controls.current.y;
