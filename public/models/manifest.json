@@ -5,5 +5,20 @@
     "characters": {},
     "environment": {}
   },
-  "notes": "Add original, optimised GLB assets here when available. Procedural Three.js models remain the runtime fallback until a model is integrated and tested."
+  "entrySchema": {
+    "src": "Absolute public path under /models/, ending in .glb",
+    "scale": "Optional positive uniform scale multiplier",
+    "yOffset": "Optional vertical offset in model units",
+    "animations": {
+      "idle": "Optional exact animation clip name",
+      "walk": "Optional exact animation clip name",
+      "run": "Optional exact animation clip name"
+    }
+  },
+  "notes": [
+    "Only add original or properly licensed assets.",
+    "Creature entries are keyed by the exact in-game species name.",
+    "The runtime loader keeps the procedural species model visible if an asset is absent or fails to load.",
+    "GLB assets should include a sensible ground origin and named Idle, Walk and Run clips where available."
+  ]
 }
