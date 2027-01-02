@@ -10,14 +10,12 @@
 .control-button span:last-child{font:700 8px 'Space Grotesk';letter-spacing:.5px}
 .control-button.active{background:#e9bd69;color:#263023}
 .jump-symbol{font:700 27px 'Space Grotesk';line-height:24px}
-.camera-hint{position:absolute;right:18px;top:78px;color:#fff;background:#172a25a8;padding:7px 10px;border-radius:7px;font-size:8px;letter-spacing:.8px;pointer-events:none}
 @media(max-width:600px){
  .mobile-controls{bottom:166px;padding:0 17px}
  .stick-base{width:108px;height:108px}
  .stick-knob{width:46px;height:46px}
  .right-controls{gap:8px}
  .control-button{width:58px;height:58px}
- .camera-hint{top:171px;left:12px;right:auto;font-size:7px}
 }
 @media(min-width:900px){
  .mobile-controls{bottom:178px;opacity:.78}
