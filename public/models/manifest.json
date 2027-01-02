@@ -12,11 +12,6 @@
         "groundToFloor": true,
         "animationProfile": "static"
       },
-      "Sandshrew": {
-        "src": "/models/creatures/sandshrew.glb",
-        "groundToFloor": true,
-        "animationProfile": "quadruped"
-      },
       "Sandslash": {
         "src": "/models/creatures/sandslash.glb",
         "groundToFloor": true,
