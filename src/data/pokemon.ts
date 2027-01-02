@@ -122,3 +122,16 @@ export const awardEffortValues=(member:PartyMember,defeatedSpecies:string):Party
 };
 export const experienceForLevel=(level:number)=>Math.pow(level,3);
 export const experienceToNextLevel=(level:number)=>Math.max(0,experienceForLevel(Math.min(100,level+1))-experienceForLevel(level));
+
+
+export const SPECIES_CATCH_RATE:Record<string,number>={Wattlekit:180,Dustimp:140,Sandile:180,Krokorok:90,Krookodile:45,Trapinch:255,Vibrava:120,Flygon:45,Cacnea:190,Cacturne:60,Kangaskhan:45};
+export type CaptureBall='Poke Ball'|'Great Ball'|'Ultra Ball'|'Dusk Ball';
+export const BALL_MULTIPLIER:Record<CaptureBall,number>={'Poke Ball':1,'Great Ball':1.5,'Ultra Ball':2,'Dusk Ball':2.5};
+export const calculateCaptureChance=(name:string,currentHp:number,maxHp:number,ball:CaptureBall='Poke Ball',status:StatusCondition='none',alpha=false)=>{
+ const catchRate=SPECIES_CATCH_RATE[name]??120;
+ const hpFactor=Math.max(.05,1-(2/3)*Math.max(0,Math.min(1,currentHp/Math.max(1,maxHp))));
+ const statusFactor=status==='sleep'||status==='freeze'?2:['paralysis','poison','burn'].includes(status)?1.5:1;
+ const alphaFactor=alpha?.55:1;
+ const modified=Math.min(255,catchRate*hpFactor*BALL_MULTIPLIER[ball]*statusFactor*alphaFactor);
+ return modified>=255?1:Math.max(.01,Math.min(.99,(modified+1)/256));
+};
