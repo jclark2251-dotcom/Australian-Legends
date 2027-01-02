@@ -1,7 +1,11 @@
 export type PokemonType='Normal'|'Fire'|'Water'|'Electric'|'Grass'|'Ice'|'Fighting'|'Poison'|'Ground'|'Flying'|'Psychic'|'Bug'|'Rock'|'Ghost'|'Dragon'|'Dark'|'Steel'|'Fairy'|'Original';
 export type MoveData={name:string;type:PokemonType;power:number;category:'Physical'|'Special'|'Status';cooldown:number;description:string};
 export type SpeciesData={name:string;types:PokemonType[];abilities:string[];hiddenAbility?:string;moves:MoveData[];learnset?:{name:string;level:number}[];evolution?:{name:string;level:number};habitat:string};
-export type PartyMember={name:string;level:number;xp:number;hp:number;maxHp:number;ability:string;moves:string[]};
+export type StatName='hp'|'attack'|'defense'|'specialAttack'|'specialDefense'|'speed';
+export type StatValues=Record<StatName,number>;
+export type StatusCondition='none'|'poison'|'burn'|'paralysis'|'sleep'|'freeze'|'confusion';
+export type NatureName='Hardy'|'Lonely'|'Brave'|'Adamant'|'Naughty'|'Bold'|'Docile'|'Relaxed'|'Impish'|'Lax'|'Timid'|'Hasty'|'Serious'|'Jolly'|'Naive'|'Modest'|'Mild'|'Quiet'|'Bashful'|'Rash'|'Calm'|'Gentle'|'Sassy'|'Careful'|'Quirky';
+export type PartyMember={name:string;level:number;xp:number;hp:number;maxHp:number;ability:string;moves:string[];id?:string;ivs?:StatValues;evs?:StatValues;nature?:NatureName;status?:StatusCondition;heldItem?:string};
 const move=(name:string,type:PokemonType,power:number,category:'Physical'|'Special'|'Status',cooldown:number,description:string):MoveData=>({name,type,power,category,cooldown,description});
 export const MOVE_DATA:Record<string,MoveData>=Object.fromEntries([
  move('Tackle','Normal',40,'Physical',2.8,'A physical charge.'),
@@ -74,5 +78,47 @@ export const TYPE_EFFECTIVENESS:Record<string,Record<string,number>>={
 };
 export const typeMultiplier=(attack:PokemonType,defenders:PokemonType[])=>defenders.reduce((total,type)=>total*(TYPE_EFFECTIVENESS[attack]?.[type]??1),1);
 export const getMovesForLevel=(name:string,level:number):MoveData[]=>{const species=SPECIES_DATA[name]??SPECIES_DATA.Wattlekit;const learned=species.learnset?species.learnset.filter(entry=>entry.level<=level).map(entry=>MOVE_DATA[entry.name]).filter(Boolean):species.moves;return learned.slice(-4);};
-export const createPartyMember=(name:string,level=3):PartyMember=>{const species=SPECIES_DATA[name]??SPECIES_DATA.Wattlekit;const maxHp=Math.round(70+level*5+(name==='Kangaskhan'?12:0));return {name,level,xp:0,hp:maxHp,maxHp,ability:species.abilities[0],moves:getMovesForLevel(name,level).map(entry=>entry.name)};};
-export const evolveMember=(member:PartyMember):PartyMember=>{const species=SPECIES_DATA[member.name];if(!species?.evolution||member.level<species.evolution.level)return member;const next=createPartyMember(species.evolution.name,member.level);return {...next,xp:member.xp,hp:Math.min(next.maxHp,member.hp+(next.maxHp-member.maxHp)),ability:next.ability};};
+export const createPartyMember=(name:string,level=3):PartyMember=>{const species=SPECIES_DATA[name]??SPECIES_DATA.Wattlekit;const values=createIndividualValues();const member:PartyMember={name,level,xp:0,hp:1,maxHp:1,ability:species.abilities[0],moves:getMovesForLevel(name,level).map(entry=>entry.name),...values,status:'none'};const stats=calculateStats(member);return {...member,maxHp:stats.hp,hp:stats.hp};};
+export const evolveMember=(member:PartyMember):PartyMember=>{const species=SPECIES_DATA[member.name];if(!species?.evolution||member.level<species.evolution.level)return member;const next={...ensureIndividualData(member),name:species.evolution.name,ability:(SPECIES_DATA[species.evolution.name]?.abilities[0]??member.ability),moves:getMovesForLevel(species.evolution.name,member.level).map(move=>move.name)};const stats=calculateStats(next);return {...next,maxHp:stats.hp,hp:Math.min(stats.hp,member.hp+(stats.hp-member.maxHp))};};
+
+
+// Modern individual-Pokemon stat system. IVs are generated once per individual; EVs are earned through battle.
+export const BASE_STATS:Record<string,StatValues>={
+ Wattlekit:{hp:45,attack:55,defense:45,specialAttack:45,specialDefense:50,speed:65},
+ Dustimp:{hp:48,attack:52,defense:58,specialAttack:48,specialDefense:58,speed:42},
+ Sandile:{hp:50,attack:72,defense:35,specialAttack:35,specialDefense:35,speed:65},
+ Krokorok:{hp:60,attack:82,defense:45,specialAttack:45,specialDefense:45,speed:74},
+ Krookodile:{hp:95,attack:117,defense:80,specialAttack:65,specialDefense:70,speed:92},
+ Trapinch:{hp:45,attack:100,defense:45,specialAttack:45,specialDefense:45,speed:10},
+ Vibrava:{hp:50,attack:70,defense:50,specialAttack:50,specialDefense:50,speed:70},
+ Flygon:{hp:80,attack:100,defense:80,specialAttack:80,specialDefense:80,speed:100},
+ Cacnea:{hp:50,attack:85,defense:40,specialAttack:85,specialDefense:40,speed:35},
+ Cacturne:{hp:70,attack:115,defense:60,specialAttack:115,specialDefense:60,speed:55},
+ Kangaskhan:{hp:105,attack:95,defense:80,specialAttack:40,specialDefense:80,speed:90}
+};
+export const NATURES:NatureName[]=['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
+const NATURE_MODIFIERS:Partial<Record<NatureName,{up:StatName;down:StatName}>>={
+ Lonely:{up:'attack',down:'defense'},Brave:{up:'attack',down:'speed'},Adamant:{up:'attack',down:'specialAttack'},Naughty:{up:'attack',down:'specialDefense'},
+ Bold:{up:'defense',down:'attack'},Relaxed:{up:'defense',down:'speed'},Impish:{up:'defense',down:'specialAttack'},Lax:{up:'defense',down:'specialDefense'},
+ Timid:{up:'speed',down:'attack'},Hasty:{up:'speed',down:'defense'},Jolly:{up:'speed',down:'specialAttack'},Naive:{up:'speed',down:'specialDefense'},
+ Modest:{up:'specialAttack',down:'attack'},Mild:{up:'specialAttack',down:'defense'},Quiet:{up:'specialAttack',down:'speed'},Rash:{up:'specialAttack',down:'specialDefense'},
+ Calm:{up:'specialDefense',down:'attack'},Gentle:{up:'specialDefense',down:'defense'},Sassy:{up:'specialDefense',down:'speed'},Careful:{up:'specialDefense',down:'specialAttack'}
+};
+const randomId=()=>typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():'mon-'+Math.random().toString(36).slice(2,12);
+export const createIndividualValues=()=>({ivs:{hp:rand31(),attack:rand31(),defense:rand31(),specialAttack:rand31(),specialDefense:rand31(),speed:rand31()} as StatValues,evs:{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0} as StatValues,nature:NATURES[Math.floor(Math.random()*NATURES.length)],id:randomId()});
+function rand31(){return Math.floor(Math.random()*32);}
+export const ensureIndividualData=(member:PartyMember):PartyMember=>{if(member.ivs&&member.evs&&member.nature&&member.id)return member;const generated=createIndividualValues();return {...member,...generated,status:member.status??'none'};};
+export const calculateStats=(member:PartyMember):StatValues=>{
+ const base=BASE_STATS[member.name]??BASE_STATS.Wattlekit,ivs=member.ivs??{hp:15,attack:15,defense:15,specialAttack:15,specialDefense:15,speed:15},evs=member.evs??{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0},nature=member.nature??'Hardy',modifier=NATURE_MODIFIERS[nature];
+ const result={} as StatValues;
+ (['hp','attack','defense','specialAttack','specialDefense','speed'] as StatName[]).forEach(stat=>{const core=Math.floor(((2*base[stat]+ivs[stat]+Math.floor(evs[stat]/4))*member.level)/100);const raw=stat==='hp'?core+member.level+10:core+5;result[stat]=Math.floor(raw*(modifier?.up===stat?1.1:modifier?.down===stat?.9:1));});
+ return result;
+};
+export const awardEffortValues=(member:PartyMember,defeatedSpecies:string):PartyMember=>{
+ const yieldStats:Record<string,Partial<StatValues>>={Sandile:{attack:1},Krokorok:{attack:2},Krookodile:{attack:2,speed:1},Trapinch:{attack:1},Vibrava:{attack:1,speed:1},Flygon:{attack:1,speed:2},Cacnea:{specialAttack:1},Cacturne:{attack:1,specialAttack:1},Kangaskhan:{hp:2}};
+ const earned=yieldStats[defeatedSpecies]??{hp:1};const evs={...(member.evs??{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0})};let total=Object.values(evs).reduce((a,b)=>a+b,0);
+ Object.entries(earned).forEach(([key,value])=>{const stat=key as StatName;const amount=Math.min(value??0,Math.max(0,252-evs[stat]),Math.max(0,510-total));evs[stat]+=amount;total+=amount;});
+ return {...member,evs};
+};
+export const experienceForLevel=(level:number)=>Math.pow(level,3);
+export const experienceToNextLevel=(level:number)=>Math.max(0,experienceForLevel(Math.min(100,level+1))-experienceForLevel(level));
