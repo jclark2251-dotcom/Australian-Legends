@@ -139,6 +139,62 @@
         "heightVariation": 0.04,
         "groundToFloor": true,
         "animationProfile": "static"
+      },
+      "Wooloo": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/831.glb",
+        "heightMeters": 0.6,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Mareep": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/179.glb",
+        "heightMeters": 0.6,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Ampharos": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/181.glb",
+        "heightMeters": 1.4,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Corsola": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/222.glb",
+        "heightMeters": 0.6,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Lapras": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/131.glb",
+        "heightMeters": 2.5,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Komala": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/775.glb",
+        "heightMeters": 0.4,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Shroomish": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/285.glb",
+        "heightMeters": 0.4,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Camerupt": {
+        "src": "https://raw.githubusercontent.com/Pokemon-3D-api/assets/a363e1b8e30102bdb8ec295f27644b867366aa8e/models/opt/regular/323.glb",
+        "heightMeters": 1.9,
+        "heightVariation": 0.04,
+        "groundToFloor": true,
+        "animationProfile": "static"
       }
     },
     "characters": {},
