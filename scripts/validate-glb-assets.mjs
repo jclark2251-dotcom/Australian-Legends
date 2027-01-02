@@ -4,6 +4,37 @@ import path from 'node:path';
 const root = path.resolve('public/models');
 const errors = [];
 const checked = [];
+const manifestPath = path.join(root, 'manifest.json');
+
+async function validateManifest() {
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  } catch (error) {
+    errors.push(`public/models/manifest.json: ${error.message}`);
+    return;
+  }
+  if (manifest.version !== 1) errors.push('public/models/manifest.json: expected manifest version 1');
+  for (const category of ['creatures', 'characters', 'environment']) {
+    const entries = manifest.models?.[category];
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) {
+      errors.push(`public/models/manifest.json: models.${category} must be an object`);
+      continue;
+    }
+    for (const [name, entry] of Object.entries(entries)) {
+      if (!entry || typeof entry.src !== 'string' || !entry.src.startsWith('/models/') || !entry.src.toLowerCase().endsWith('.glb') || entry.src.includes('..')) {
+        errors.push(`public/models/manifest.json: ${category}.${name} must reference a safe /models/*.glb path`);
+        continue;
+      }
+      if (entry.scale !== undefined && (!Number.isFinite(entry.scale) || entry.scale <= 0)) errors.push(`public/models/manifest.json: ${category}.${name}.scale must be a positive number`);
+      if (entry.animations !== undefined && (typeof entry.animations !== 'object' || Array.isArray(entry.animations))) errors.push(`public/models/manifest.json: ${category}.${name}.animations must be an object`);
+      for (const [state, clip] of Object.entries(entry.animations ?? {})) if (typeof clip !== 'string' || !clip.trim()) errors.push(`public/models/manifest.json: ${category}.${name}.animations.${state} must be a non-empty clip name`);
+      const assetPath = path.resolve('public', entry.src.slice(1));
+      try { await stat(assetPath); } catch { errors.push(`public/models/manifest.json: ${category}.${name} asset not found at ${entry.src}`); }
+    }
+  }
+}
+
 
 async function walk(directory) {
   let entries;
@@ -56,6 +87,7 @@ async function validateGlb(file) {
   }
 }
 
+await validateManifest();
 await walk(root);
 if (errors.length) {
   console.error('GLB asset validation failed:');
