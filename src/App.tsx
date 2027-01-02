@@ -206,6 +206,10 @@ export default function App() {
       }
       geometry.computeVertexNormals();return geometry;
     };
+    // Foreground outcrops also expose simple gameplay collision surfaces.
+    // The visual rocks remain procedural, while these stable bounds let the explorer
+    // step onto low ledges and land on larger rock tops after jumping.
+    const rockColliders:Array<{x:number;z:number;radius:number;topY:number}>=[];
     const makeOutcrop=(x:number,z:number,size:number,seed:number,parent:THREE.Object3D=scene)=>{
       const base=terrainHeightAt(x,z),group=new THREE.Group();group.position.set(x,base,z);group.rotation.y=seed*1.71;parent.add(group);
       const layers=2+Math.floor((seed*7)%3);
@@ -215,6 +219,7 @@ export default function App() {
         rock.scale.set(size*(.76-layer*.11)*(1+.13*Math.sin(seed+layer)),height,size*(.62-layer*.07)*(1+.1*Math.cos(seed*2+layer)));
         rock.rotation.set(.08*Math.sin(seed+layer),seed*.63+layer*.31,.08*Math.cos(seed*1.4+layer));
       }
+      rockColliders.push({x,z,radius:size*.78,topY:base+size*.48});
       return group;
     };
     // Distant escarpment silhouettes use broad, broken, stratified formations.
@@ -532,6 +537,7 @@ export default function App() {
       const velocityDelta=desired.clone().sub(velocity);
       const deltaLength=velocityDelta.length();
       if(deltaLength>0)velocity.add(velocityDelta.multiplyScalar(Math.min(1,acceleration*dt/deltaLength)));
+      const previousX=player.position.x,previousZ=player.position.z;
       player.position.addScaledVector(velocity,dt);
       player.position.x=THREE.MathUtils.clamp(player.position.x,-28,28);
       player.position.z=THREE.MathUtils.clamp(player.position.z,-48,22);
@@ -542,7 +548,27 @@ export default function App() {
         const turnRate=hasInput?10.5:7;
         player.rotation.y+=angle*(1-Math.exp(-dt*turnRate));
       }
-      const groundY=terrainHeightAt(player.position.x,player.position.z);
+      let groundY=terrainHeightAt(player.position.x,player.position.z);
+      // Resolve the nearest procedural outcrop. Small rises are walked up smoothly;
+      // taller faces block horizontal movement until the player jumps high enough.
+      let blockedByRock=false;
+      for(const rock of rockColliders){
+        const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
+        if(distance>=rock.radius)continue;
+        const rise=rock.topY-groundY;
+        if(rise<=.42&&player.position.y<=rock.topY+.55){
+          groundY=Math.max(groundY,rock.topY);
+        }else if(player.position.y>rock.topY+.12){
+          groundY=Math.max(groundY,rock.topY);
+        }else{
+          blockedByRock=true;
+          break;
+        }
+      }
+      if(blockedByRock){
+        player.position.x=previousX;player.position.z=previousZ;
+        velocity.x=0;velocity.z=0;
+      }
       const grounded=player.position.y<=groundY+.055&&jumpVelocity<=0;
       coyoteTime=grounded ? .13 : Math.max(0,coyoteTime-dt);
       if(controls.current.jump)jumpBuffer=.16;
