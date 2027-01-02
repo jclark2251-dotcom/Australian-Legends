@@ -211,6 +211,7 @@ export default function App() {
     // The visual rocks remain procedural, while these stable bounds let the explorer
     // step onto low ledges and land on larger rock tops after jumping.
     const rockColliders:Array<{x:number;z:number;radius:number;rx:number;rz:number;angle:number;shapeSeed:number;topY:number}>=[];
+    const treeColliders:Array<{x:number;z:number;radius:number}>=[];
     const rockFootprintDistance=(x:number,z:number,rock:{x:number;z:number;rx:number;rz:number;angle:number;shapeSeed:number})=>{const dx=x-rock.x,dz=z-rock.z,c=Math.cos(rock.angle),sn=Math.sin(rock.angle),lx=dx*c-dz*sn,lz=dx*sn+dz*c,nx=lx/rock.rx,nz=lz/rock.rz,a=Math.atan2(nz,nx),edge=1+Math.sin(a*3+rock.shapeSeed)*.065+Math.cos(a*5-rock.shapeSeed)*.035;return Math.hypot(nx,nz)/edge;};
     const makeOutcrop=(x:number,z:number,size:number,seed:number,parent:THREE.Object3D=scene)=>{
       const base=terrainHeightAt(x,z),group=new THREE.Group();group.position.set(x,base,z);group.rotation.y=seed*1.71;parent.add(group);
@@ -256,6 +257,8 @@ export default function App() {
         const angle=worldRandom()*Math.PI*2,dist=size*(.7+worldRandom()*.65),rx=x+Math.cos(angle)*dist,rz=z+Math.sin(angle)*dist,rs=.22+worldRandom()*.48;
         const piece=mesh(makeSandstone(i*4+rubble+worldRandom()),rockMaterials[Math.floor(worldRandom()*rockMaterials.length)],scene,rx,terrainHeightAt(rx,rz)+rs*.42,rz);
         piece.scale.set(rs*(1.1+worldRandom()*.7),rs*(.45+worldRandom()*.5),rs*(.8+worldRandom()*.5));
+        // Small rubble pieces are low, walkable step-ups rather than non-solid decoration.
+        if(rs>.34)rockColliders.push({x:rx,z:rz,radius:rs*.9,rx:rs*.9,rz:rs*.72,angle:0,shapeSeed:i+rubble,topY:terrainHeightAt(rx,rz)+rs*.72});
       }
     }
 
@@ -268,6 +271,7 @@ export default function App() {
       const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
       const tree=new THREE.Group();tree.position.set(x,terrainHeightAt(x,z),z);tree.rotation.y=worldRandom()*Math.PI*2;scene.add(tree);
+      treeColliders.push({x,z,radius:.48});
       const h=2.8+worldRandom()*3.1,lean=(worldRandom()-.5)*.2;
       const trunk=mesh(new THREE.CylinderGeometry(.12,.28,h,9),i%3===0?barkLight:bark,tree,lean,h/2,0);trunk.rotation.z=lean;
       for(let b=0;b<3;b++){
@@ -473,6 +477,7 @@ export default function App() {
       (player.userData.arms??=[]).push(arm);
     }
     player.position.set(0,0,2);scene.add(player);
+    const torsoBaseY=1.13;
 
     const keys=new Set<string>();
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
@@ -683,6 +688,28 @@ export default function App() {
           velocity.x=0;velocity.z=0;
         }
       }
+      // Tree trunks are solid obstacles. Resolve horizontal movement with edge sliding,
+      // while allowing the explorer to pass beneath the canopy.
+      if(!climbingNow){
+        for(const tree of treeColliders){
+          const dx=player.position.x-tree.x,dz=player.position.z-tree.z,minDistance=tree.radius+.34,distance=Math.hypot(dx,dz);
+          if(distance>=minDistance)continue;
+          const previousDistance=Math.hypot(previousX-tree.x,previousZ-tree.z);
+          if(previousDistance>=minDistance){
+            const canKeepX=Math.hypot(player.position.x-tree.x,previousZ-tree.z)>=minDistance;
+            const canKeepZ=Math.hypot(previousX-tree.x,player.position.z-tree.z)>=minDistance;
+            if(canKeepX){player.position.z=previousZ;velocity.z=0;}
+            else if(canKeepZ){player.position.x=previousX;velocity.x=0;}
+            else{
+              const nx=distance>.001?dx/distance:(previousX-tree.x)||1,nz=distance>.001?dz/distance:(previousZ-tree.z);
+              player.position.x=tree.x+nx*minDistance;player.position.z=tree.z+nz*minDistance;velocity.x=0;velocity.z=0;
+            }
+          }else{
+            const nx=distance>.001?dx/distance:1,nz=distance>.001?dz/distance:0;
+            player.position.x=tree.x+nx*minDistance;player.position.z=tree.z+nz*minDistance;velocity.x=0;velocity.z=0;
+          }
+        }
+      }
       const grounded=player.position.y<=groundY+.055&&jumpVelocity<=0;
       coyoteTime=grounded ? .13 : Math.max(0,coyoteTime-dt);
       if(climbingNow){jumpBuffer=0;controls.current.jump=false;}
@@ -738,7 +765,7 @@ export default function App() {
       }
       const footfall=Math.pow(Math.max(0,Math.sin(cycle)),1.4)*gaitBlend;
       const bodyBob=footfall*(sprintingNow?.045:.022);
-      torso.position.y=THREE.MathUtils.damp(torso.position.y,bodyBob+stepLift*.35-landingSquash*.035,10,dt);
+      torso.position.y=THREE.MathUtils.damp(torso.position.y,torsoBaseY+bodyBob+stepLift*.35-landingSquash*.035,10,dt);
       torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.35-landingSquash*.12,12,dt);
       torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1+landingSquash*.045,12,dt);
       torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.045,12,dt);
@@ -749,8 +776,13 @@ export default function App() {
       // Camera is deliberately aimed at the first creature on the opening view.
       const horizontal=Math.cos(cameraPitch)*cameraDistance;
       const offset=new THREE.Vector3(-Math.sin(cameraYaw)*horizontal,Math.sin(cameraPitch)*cameraDistance,Math.cos(cameraYaw)*horizontal);
-      camera.position.lerp(player.position.clone().add(offset),1-Math.exp(-dt*6.2));
-      const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.65,1.62+player.position.y,-Math.cos(cameraYaw)*1.65);
+      const cameraClimbBlend=climbState?1:0;
+      const desiredPitch=THREE.MathUtils.lerp(cameraPitch,.78,cameraClimbBlend);
+      const desiredDistance=THREE.MathUtils.lerp(cameraDistance,Math.max(cameraDistance,10.2),cameraClimbBlend);
+      const cameraHorizontal=Math.cos(desiredPitch)*desiredDistance;
+      const climbOffset=new THREE.Vector3(-Math.sin(cameraYaw)*cameraHorizontal,Math.sin(desiredPitch)*desiredDistance,Math.cos(cameraYaw)*cameraHorizontal);
+      camera.position.lerp(player.position.clone().add(climbOffset),1-Math.exp(-dt*(climbState?3.8:6.2)));
+      const lookAhead=new THREE.Vector3(Math.sin(cameraYaw)*1.65,1.62+player.position.y+(climbState?.55:0),-Math.cos(cameraYaw)*1.65);
       cameraLookTarget.copy(player.position).add(lookAhead);
       cameraLook.lerp(cameraLookTarget,1-Math.exp(-dt*8.5));
       camera.lookAt(cameraLook);
