@@ -58,6 +58,7 @@ export async function loadCreatureAssets(entities: CreatureEntity[], isActive: (
       fallback.forEach(child => { child.visible = false; });
       entity.group.add(model);
       entity.group.userData.assetFallback = fallback;
+      entity.group.userData.assetAnimations = entry.animations ?? {};
       const mixer = new THREE.AnimationMixer(model);
       const actions: Record<string, THREE.AnimationAction> = {};
       gltf.animations.forEach(clip => {
