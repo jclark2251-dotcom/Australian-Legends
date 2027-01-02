@@ -220,7 +220,7 @@ export default function App() {
     }
     const trackGeometry=new THREE.BufferGeometry();
     trackGeometry.setAttribute('position',new THREE.Float32BufferAttribute(trackVertices,3));trackGeometry.setIndex(trackIndices);trackGeometry.computeVertexNormals();
-    const track=mesh(trackGeometry,new THREE.MeshStandardMaterial({color:'#9b6044',roughness:1,side:THREE.DoubleSide}),scene);
+    const track=mesh(trackGeometry,new THREE.MeshStandardMaterial({color:tropical?'#6f7350':'#9b6044',roughness:1,side:THREE.DoubleSide}),scene);
 
     // Irregular faceted sandstone: custom displaced icosahedra with broken silhouettes,
     // compressed bedding layers and non-uniform erosion rather than round primitive boulders.
@@ -394,7 +394,7 @@ export default function App() {
 
     // A shallow outback waterhole with a natural rocky bank and subtle reflective surface.
     const waterX=-15,waterZ=-22,waterY=terrainHeightAt(waterX,waterZ);
-    const shore=mesh(new THREE.CircleGeometry(6.7,56),mat('#8c6548'),scene,waterX,waterY+.045,waterZ);shore.rotation.x=-Math.PI/2;
+    const shore=mesh(new THREE.CircleGeometry(6.7,56),mat(tropical?'#788568':'#8c6548'),scene,waterX,waterY+.045,waterZ);shore.rotation.x=-Math.PI/2;
     // A natural inland waterhole: opaque, dark mineral-green water with subdued ripples.
     // Avoid mirror-like planar reflections, which made the surface read as ice.
     const poolGeometry=new THREE.CircleGeometry(5.58,96);
