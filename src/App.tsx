@@ -429,10 +429,58 @@ export default function App() {
     ring.rotation.x=-Math.PI/2;ring.visible=!caughtRef.current;
     const beacon=mesh(new THREE.CylinderGeometry(.035,.035,2.8,10,1,true),new THREE.MeshBasicMaterial({color:'#ffe6a8',transparent:true,opacity:.22,depthWrite:false}),scene,0,3.05,-5.2);
     const beaconTop=mesh(new THREE.SphereGeometry(.16,14,12),new THREE.MeshBasicMaterial({color:'#fff0b7'}),scene,0,4.55,-5.2);beacon.visible=!caughtRef.current;beaconTop.visible=!caughtRef.current;
-    // Red Centre encounter group: procedural placeholder silhouettes with distinct palettes.
+    // Species-specific low-poly field models. Each silhouette is built from its own
+    // proportions and signature features rather than recolouring the Wattlekit model.
+    const makeWildModel=(name:string)=>{
+      const g=new THREE.Group();
+      const fur=(c:string)=>mat(c,.9),dark=fur('#49362a'),eye=mat('#171512',.28),shine=mat('#fff0d2',.25);
+      const ball=(parent:THREE.Object3D,c:string,x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{const m=mesh(new THREE.SphereGeometry(1,18,14),fur(c),parent,x,y,z);m.scale.set(sx,sy,sz);return m;};
+      const limb=(parent:THREE.Object3D,c:string,x:number,y:number,z:number,r:number,h:number,rot=0)=>{const m=mesh(new THREE.CapsuleGeometry(r,h,4,8),fur(c),parent,x,y,z);m.rotation.z=rot;return m;};
+      const eyes=(parent:THREE.Object3D,xs:number[],y:number,z:number,r=.065)=>xs.forEach(x=>{ball(parent,'#211a15',x,y,z,r,r*1.12,r*.55);ball(parent,'#fff0d2',x-r*.22,y+r*.28,z+r*.42,r*.22,r*.22,r*.12);});
+      if(name==='Sandile'){
+        const ochre= '#c49a4c',stripe='#3d3429',belly='#e8d7a4',snout='#d4aa5e';
+        ball(g,ochre,0,.72,0,.52,.48,.9);ball(g,belly,0,.49,.12,.43,.25,.72);
+        ball(g,snout,0,.79,.91,.43,.27,.58);ball(g,'#33291f',0,.62,1.32,.32,.055,.16);
+        ball(g,ochre,0,1.16,.34,.48,.42,.48);
+        for(const x of [-.31,.31]){ball(g,ochre,x,1.48,.25,.13,.25,.13);ball(g,stripe,x,1.49,.34,.075,.15,.045);}
+        eyes(g,[-.25,.25],1.23,.72,.075);
+        for(const x of [-.34,.34]){limb(g,stripe,x,.28,.48,.12,.27,x*.25);ball(g,ochre,x,.13,.58,.15,.1,.19);}
+        ball(g,ochre,0,.55,-1.03,.22,.2,.62);
+        for(let i=0;i<4;i++)ball(g,stripe,0,.9,-.48-i*.19,.48-i*.035,.055,.065);
+      }else if(name==='Trapinch'){
+        const orange='#d9793d',lower='#eaa35a',jaw='#f0b45f',red='#b94e32';
+        ball(g,orange,0,.63,0,.78,.66,.76);ball(g,lower,0,.31,.28,.62,.22,.52);
+        ball(g,orange,0,.89,.42,.55,.48,.5);
+        // Oversized paired antlion mandibles frame the face.
+        for(const s of [-1,1]){const mandible=mesh(new THREE.ConeGeometry(.18,.72,7),fur(jaw),g,s*.43,.56,.83);mandible.rotation.z=s*-.48;mandible.rotation.x=-.18;ball(g,red,s*.31,1.18,.63,.14,.15,.13);eyes(g,[s*.38],1.2,.79,.11);}
+        for(let i=0;i<3;i++){limb(g,orange,-.67,.45-i*.12,-.18,.085,.34,-.8);limb(g,orange,.67,.45-i*.12,-.18,.085,.34,.8);}
+        ball(g,orange,0,.58,-.78,.24,.2,.34);
+      }else if(name==='Cacnea'){
+        const green='#72a04e',light='#a8bd68',spike='#e7d5a0';
+        ball(g,green,0,.82,0,.58,.68,.5);ball(g,light,0,1.23,.04,.48,.34,.43);
+        for(const s of [-1,1]){const arm=mesh(new THREE.CylinderGeometry(.14,.2,.62,9),fur(green),g,s*.65,.78,0);arm.rotation.z=s*.9;ball(g,green,s*.91,.52,.02,.2,.22,.2);const point=mesh(new THREE.ConeGeometry(.13,.32,7),fur(spike),g,s*.91,.31,.02);point.rotation.z=Math.PI;}
+        for(let i=0;i<8;i++){const a=i*Math.PI/4;const p=mesh(new THREE.ConeGeometry(.065,.25,6),fur(spike),g,Math.cos(a)*.43,1.0+Math.sin(a)*.42,.12);p.rotation.z=-Math.cos(a)*.8;p.rotation.x=Math.sin(a)*.5;}
+        eyes(g,[-.2,.2],1.28,.43,.055);ball(g,'#263a28',0,1.12,.46,.13,.06,.04);
+        ball(g,green,0,.18,-.1,.42,.18,.36);
+      }else if(name==='Kangaskhan'){
+        const blue='#87999a',belly='#d7c6a3',pouch='#9c7659',inner='#c68e82';
+        // Upright, heavy-set body with broad shoulders and a visible joey pouch.
+        ball(g,blue,0,1.05,0,.68,.88,.48);ball(g,belly,0,.99,.39,.48,.62,.16);
+        ball(g,pouch,0,.88,.55,.42,.38,.13);ball(g,inner,0,.98,.66,.29,.2,.055);
+        const head=new THREE.Group();head.position.set(0,1.92,.05);g.add(head);
+        ball(head,blue,0,.05,0,.43,.43,.4);
+        for(const s of [-1,1]){ball(head,blue,s*.34,.43,-.02,.17,.46,.16);ball(head,inner,s*.34,.45,.105,.09,.3,.035);}
+        eyes(head,[-.2,.2],.1,.36,.06);ball(head,'#4b5553',0,-.08,.39,.16,.12,.08);
+        for(const s of [-1,1]){limb(g,blue,s*.49,.48,.03,.19,.48,s*.12);ball(g,blue,s*.52,.18,.16,.2,.16,.3);limb(g,blue,s*.29,.24,-.02,.16,.36,s*.08);}
+        ball(g,blue,0,.52,-.58,.13,.13,.5);
+        // Joey peeking from the pouch.
+        ball(g,'#a8aaa0',0,1.13,.62,.2,.24,.14);ball(g,'#a8aaa0',-.13,1.32,.62,.07,.13,.06);ball(g,'#a8aaa0',.13,1.32,.62,.07,.13,.06);eyes(g,[-.07,.07],1.16,.75,.025);
+      }
+      g.userData.species=name;return g;
+    };
     const wildEntities:Array<{name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number;level:number;rarity:'Common'|'Uncommon'|'Rare';alpha:boolean}>=[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0,level:3,rarity:'Common',alpha:false}];
-    const variants=[{name:'Sandile',colour:'#b18a48',x:-8,z:-10,speed:.42,level:4,rarity:'Uncommon' as const},{name:'Trapinch',colour:'#c56e3e',x:8,z:-13,speed:.28,level:3,rarity:'Common' as const},{name:'Cacnea',colour:'#71934f',x:-11,z:5,speed:.24,level:2,rarity:'Common' as const},{name:'Kangaskhan',colour:'#8d9b9a',x:11,z:1,speed:.34,level:6,rarity:'Rare' as const}];
-    variants.forEach((variant,index)=>{const group=creature.clone(true);group.position.set(variant.x,0,variant.z);const alpha=Math.random()<.045;group.scale.setScalar((index===3?1.34:index===1?.82:1.02)*(alpha?1.28:1));group.traverse(object=>{if(object instanceof THREE.Mesh){const source=object.material;const materials=Array.isArray(source)?source.map(material=>material.clone()):source.clone();object.material=materials;if(Array.isArray(materials))materials.forEach(material=>{if('color' in material)(material as THREE.MeshStandardMaterial).color.set(variant.colour);});else if('color' in materials)(materials as THREE.MeshStandardMaterial).color.set(variant.colour);}});scene.add(group);const marker=mesh(new THREE.TorusGeometry(index===3?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:alpha?'#ff744f':index===2?'#a7d58a':'#ffe29a'}),scene,variant.x,.08,variant.z);marker.rotation.x=-Math.PI/2;wildEntities.push({name:variant.name,group,marker,target:new THREE.Vector3(variant.x+(Math.random()-.5)*2,0,variant.z+(Math.random()-.5)*2),speed:variant.speed,phase:index*.9,level:variant.level,rarity:variant.rarity,alpha});});
+    const variants=[{name:'Sandile',x:-8,z:-10,speed:.42,level:4,rarity:'Uncommon' as const},{name:'Trapinch',x:8,z:-13,speed:.28,level:3,rarity:'Common' as const},{name:'Cacnea',x:-11,z:5,speed:.24,level:2,rarity:'Common' as const},{name:'Kangaskhan',x:11,z:1,speed:.34,level:6,rarity:'Rare' as const}];
+    variants.forEach((variant,index)=>{const group=makeWildModel(variant.name);group.position.set(variant.x,terrainHeightAt(variant.x,variant.z),variant.z);const alpha=Math.random()<.045;const baseScale=variant.name==='Kangaskhan'?1.12:variant.name==='Trapinch'?.88:1;group.scale.setScalar(baseScale*(alpha?1.28:1));scene.add(group);const marker=mesh(new THREE.TorusGeometry(variant.name==='Kangaskhan'?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:alpha?'#ff744f':variant.name==='Cacnea'?'#a7d58a':'#ffe29a'}),scene,variant.x,.08,variant.z);marker.rotation.x=-Math.PI/2;wildEntities.push({name:variant.name,group,marker,target:new THREE.Vector3(variant.x+(Math.random()-.5)*2,0,variant.z+(Math.random()-.5)*2),speed:variant.speed,phase:index*.9,level:variant.level,rarity:variant.rarity,alpha});});
     wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,level:entity.level,rarity:entity.rarity,alpha:entity.alpha,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});caughtRef.current=team.includes('Wattlekit');
 
     // Stylised outback explorer: rounded proportions, layered soft shapes and a readable silhouette.
