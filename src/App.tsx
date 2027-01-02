@@ -433,48 +433,124 @@ export default function App() {
     // proportions and signature features rather than recolouring the Wattlekit model.
     const makeWildModel=(name:string)=>{
       const g=new THREE.Group();
-      const fur=(c:string)=>mat(c,.9),dark=fur('#49362a'),eye=mat('#171512',.28),shine=mat('#fff0d2',.25);
-      const ball=(parent:THREE.Object3D,c:string,x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{const m=mesh(new THREE.SphereGeometry(1,18,14),fur(c),parent,x,y,z);m.scale.set(sx,sy,sz);return m;};
-      const limb=(parent:THREE.Object3D,c:string,x:number,y:number,z:number,r:number,h:number,rot=0)=>{const m=mesh(new THREE.CapsuleGeometry(r,h,4,8),fur(c),parent,x,y,z);m.rotation.z=rot;return m;};
-      const eyes=(parent:THREE.Object3D,xs:number[],y:number,z:number,r=.065)=>xs.forEach(x=>{ball(parent,'#211a15',x,y,z,r,r*1.12,r*.55);ball(parent,'#fff0d2',x-r*.22,y+r*.28,z+r*.42,r*.22,r*.22,r*.12);});
+      const material=(c:string,rough=.86)=>mat(c,rough);
+      const sphere=(p:THREE.Object3D,c:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,segments=20)=>{
+        const m=mesh(new THREE.SphereGeometry(1,segments,16),material(c),p,x,y,z);m.scale.set(sx,sy,sz);return m;
+      };
+      const capsule=(p:THREE.Object3D,c:string,x:number,y:number,z:number,r:number,h:number,rz=0)=>{
+        const m=mesh(new THREE.CapsuleGeometry(r,h,5,10),material(c),p,x,y,z);m.rotation.z=rz;return m;
+      };
+      const cone=(p:THREE.Object3D,c:string,x:number,y:number,z:number,r:number,h:number,rz=0,rx=0)=>{
+        const m=mesh(new THREE.ConeGeometry(r,h,9),material(c),p,x,y,z);m.rotation.set(rx,0,rz);return m;
+      };
+      const eyes=(p:THREE.Object3D,xs:number[],y:number,z:number,r=.075,c='#e9d34d')=>xs.forEach(x=>{
+        sphere(p,'#171512',x,y,z,r*1.12,r*1.15,r*.58);
+        sphere(p,c,x-r*.12,y+r*.06,z+r*.48,r*.52,r*.56,r*.18,12);
+        sphere(p,'#fff7dc',x-r*.23,y+r*.27,z+r*.61,r*.17,r*.18,r*.1,10);
+      });
       if(name==='Sandile'){
-        const ochre= '#c49a4c',stripe='#3d3429',belly='#e8d7a4',snout='#d4aa5e';
-        ball(g,ochre,0,.72,0,.52,.48,.9);ball(g,belly,0,.49,.12,.43,.25,.72);
-        ball(g,snout,0,.79,.91,.43,.27,.58);ball(g,'#33291f',0,.62,1.32,.32,.055,.16);
-        ball(g,ochre,0,1.16,.34,.48,.42,.48);
-        for(const x of [-.31,.31]){ball(g,ochre,x,1.48,.25,.13,.25,.13);ball(g,stripe,x,1.49,.34,.075,.15,.045);}
-        eyes(g,[-.25,.25],1.23,.72,.075);
-        for(const x of [-.34,.34]){limb(g,stripe,x,.28,.48,.12,.27,x*.25);ball(g,ochre,x,.13,.58,.15,.1,.19);}
-        ball(g,ochre,0,.55,-1.03,.22,.2,.62);
-        for(let i=0;i<4;i++)ball(g,stripe,0,.9,-.48-i*.19,.48-i*.035,.055,.065);
+        const ochre='#c99b48',gold='#e2bd69',black='#332c25',cream='#e8d6a3',red='#c34e3b';
+        // Long, low crocodilian body, heavy jaw, striped back and tapering tail.
+        sphere(g,ochre,0,.66,-.02,.48,.43,.88);
+        sphere(g,cream,0,.43,.25,.39,.19,.58);
+        sphere(g,gold,0,.73,.78,.4,.26,.48);
+        sphere(g,ochre,0,.83,1.04,.37,.22,.36);
+        sphere(g,black,0,.64,1.31,.32,.065,.18);
+        sphere(g,red,0,.57,1.39,.19,.035,.035);
+        // Signature dark eye-mask wrapping across the face.
+        for(const s of [-1,1]){
+          sphere(g,black,s*.25,.99,.91,.22,.13,.16);
+          eyes(g,[s*.25],1.0,1.025,.073,'#f1d65c');
+          sphere(g,ochre,s*.34,1.22,.56,.105,.16,.11);
+          capsule(g,black,s*.34,.25,.49,.105,.23,s*.12);
+          sphere(g,ochre,s*.34,.12,.62,.14,.09,.2);
+          // Back legs and small claws.
+          capsule(g,ochre,s*.34,.25,-.39,.12,.24,s*.1);
+          sphere(g,black,s*.34,.12,-.28,.13,.065,.16);
+        }
+        for(let i=0;i<5;i++){
+          const z=.18-i*.22;
+          sphere(g,black,0,1.035,z,.43-i*.018,.045,.075,14);
+        }
+        const tail=mesh(new THREE.ConeGeometry(.24,.9,10),material(ochre),g,0,.56,-1.02);tail.rotation.x=-Math.PI/2;tail.rotation.z=Math.PI;
+        sphere(g,black,0,.91,-.78,.25,.055,.09);
+        // nostrils
+        for(const s of [-1,1])sphere(g,black,s*.13,.91,1.33,.035,.025,.025,10);
       }else if(name==='Trapinch'){
-        const orange='#d9793d',lower='#eaa35a',jaw='#f0b45f',red='#b94e32';
-        ball(g,orange,0,.63,0,.78,.66,.76);ball(g,lower,0,.31,.28,.62,.22,.52);
-        ball(g,orange,0,.89,.42,.55,.48,.5);
-        // Oversized paired antlion mandibles frame the face.
-        for(const s of [-1,1]){const mandible=mesh(new THREE.ConeGeometry(.18,.72,7),fur(jaw),g,s*.43,.56,.83);mandible.rotation.z=s*-.48;mandible.rotation.x=-.18;ball(g,red,s*.31,1.18,.63,.14,.15,.13);eyes(g,[s*.38],1.2,.79,.11);}
-        for(let i=0;i<3;i++){limb(g,orange,-.67,.45-i*.12,-.18,.085,.34,-.8);limb(g,orange,.67,.45-i*.12,-.18,.085,.34,.8);}
-        ball(g,orange,0,.58,-.78,.24,.2,.34);
+        const orange='#e87936',light='#f4ad58',dark='#a9472c',jaw='#f2b45d';
+        // Very round antlion body and enormous angular, open pincers.
+        sphere(g,orange,0,.69,-.02,.73,.66,.68,24);
+        sphere(g,light,0,.35,.26,.55,.25,.49);
+        sphere(g,orange,0,1.03,.25,.48,.35,.44);
+        // Distinct open triangular mandibles, rather than small horns.
+        for(const s of [-1,1]){
+          const mandible=new THREE.Shape();
+          mandible.moveTo(0,0);mandible.lineTo(s*.42,-.12);mandible.lineTo(s*.27,-.68);mandible.lineTo(s*.08,-.48);mandible.closePath();
+          const geo=new THREE.ShapeGeometry(mandible);
+          const jawMesh=mesh(geo,material(jaw),g,s*.29,.79,.75);jawMesh.scale.set(1,1,.65);
+          sphere(g,dark,s*.37,.96,.56,.13,.16,.07);
+          eyes(g,[s*.37],1.19,.61,.105,'#b72f24');
+          sphere(g,light,s*.39,.77,.86,.12,.09,.06);
+        }
+        for(const s of [-1,1])for(let i=0;i<3;i++){
+          const z=.24-i*.34;
+          capsule(g,orange,s*.62,.47,z,.085,.29,s*.88);
+          sphere(g,dark,s*.77,.29,z+.04,.09,.055,.12);
+        }
+        sphere(g,orange,0,.63,-.66,.2,.18,.32);
+        // small dorsal plates
+        for(let i=0;i<3;i++)cone(g,light,0,1.25,-.22-i*.2,.12,.2,Math.PI);
       }else if(name==='Cacnea'){
-        const green='#72a04e',light='#a8bd68',spike='#e7d5a0';
-        ball(g,green,0,.82,0,.58,.68,.5);ball(g,light,0,1.23,.04,.48,.34,.43);
-        for(const s of [-1,1]){const arm=mesh(new THREE.CylinderGeometry(.14,.2,.62,9),fur(green),g,s*.65,.78,0);arm.rotation.z=s*.9;ball(g,green,s*.91,.52,.02,.2,.22,.2);const point=mesh(new THREE.ConeGeometry(.13,.32,7),fur(spike),g,s*.91,.31,.02);point.rotation.z=Math.PI;}
-        for(let i=0;i<8;i++){const a=i*Math.PI/4;const p=mesh(new THREE.ConeGeometry(.065,.25,6),fur(spike),g,Math.cos(a)*.43,1.0+Math.sin(a)*.42,.12);p.rotation.z=-Math.cos(a)*.8;p.rotation.x=Math.sin(a)*.5;}
-        eyes(g,[-.2,.2],1.28,.43,.055);ball(g,'#263a28',0,1.12,.46,.13,.06,.04);
-        ball(g,green,0,.18,-.1,.42,.18,.36);
+        const green='#6e9c4c',light='#a6bd68',yellow='#e7c94f',spike='#ead9a2',red='#b84236';
+        // Cactus-shaped body with a broad head, tiny feet and raised arms.
+        sphere(g,green,0,.78,0,.55,.65,.48,24);
+        sphere(g,light,0,1.18,.04,.46,.3,.42);
+        sphere(g,yellow,0,1.43,.02,.34,.13,.32);
+        // Flower-like crown and pointed petals.
+        for(let i=0;i<7;i++){const a=i*Math.PI*2/7;const petal=sphere(g,yellow,Math.cos(a)*.23,1.48+Math.sin(a)*.05,Math.sin(a)*.2,.12,.09,.12,12);petal.rotation.y=-a;}
+        sphere(g,'#f2d96b',0,1.52,.02,.11,.08,.11,12);
+        eyes(g,[-.19,.19],1.18,.405,.05,'#c73e35');
+        sphere(g,'#31472d',0,1.02,.45,.11,.045,.035);
+        for(const s of [-1,1]){
+          const arm=capsule(g,green,s*.62,.88,0,.17,.4,-s*.88);
+          sphere(g,green,s*.83,.65,.02,.2,.2,.2);
+          cone(g,spike,s*.91,.43,.02,.14,.35,Math.PI);
+          // cream cactus spines along the shoulders and flanks
+          for(let i=0;i<3;i++)cone(g,spike,s*(.4+i*.07),.91-i*.18,.35,.055,.2,s*.55,s*.25);
+        }
+        for(let i=0;i<8;i++){const a=i*Math.PI/4;cone(g,spike,Math.cos(a)*.48,.85+Math.sin(a)*.45,.08,.055,.2,-Math.cos(a)*.8,Math.sin(a)*.45);}
+        sphere(g,green,0,.19,-.03,.35,.18,.32);
       }else if(name==='Kangaskhan'){
-        const blue='#87999a',belly='#d7c6a3',pouch='#9c7659',inner='#c68e82';
-        // Upright, heavy-set body with broad shoulders and a visible joey pouch.
-        ball(g,blue,0,1.05,0,.68,.88,.48);ball(g,belly,0,.99,.39,.48,.62,.16);
-        ball(g,pouch,0,.88,.55,.42,.38,.13);ball(g,inner,0,.98,.66,.29,.2,.055);
-        const head=new THREE.Group();head.position.set(0,1.92,.05);g.add(head);
-        ball(head,blue,0,.05,0,.43,.43,.4);
-        for(const s of [-1,1]){ball(head,blue,s*.34,.43,-.02,.17,.46,.16);ball(head,inner,s*.34,.45,.105,.09,.3,.035);}
-        eyes(head,[-.2,.2],.1,.36,.06);ball(head,'#4b5553',0,-.08,.39,.16,.12,.08);
-        for(const s of [-1,1]){limb(g,blue,s*.49,.48,.03,.19,.48,s*.12);ball(g,blue,s*.52,.18,.16,.2,.16,.3);limb(g,blue,s*.29,.24,-.02,.16,.36,s*.08);}
-        ball(g,blue,0,.52,-.58,.13,.13,.5);
-        // Joey peeking from the pouch.
-        ball(g,'#a8aaa0',0,1.13,.62,.2,.24,.14);ball(g,'#a8aaa0',-.13,1.32,.62,.07,.13,.06);ball(g,'#a8aaa0',.13,1.32,.62,.07,.13,.06);eyes(g,[-.07,.07],1.16,.75,.025);
+        const blue='#84999a',belly='#d8c9aa',dark='#526568',inner='#bd8c86',baby='#aeb9b2';
+        // Tall, powerful kangaroo-like biped with a long balancing tail.
+        sphere(g,blue,0,1.22,-.02,.61,.84,.43,24);
+        sphere(g,belly,0,1.19,.37,.43,.61,.13);
+        sphere(g,dark,0,1.04,.49,.42,.3,.09);
+        sphere(g,inner,0,1.03,.57,.32,.2,.055);
+        const head=new THREE.Group();head.position.set(0,2.0,.04);g.add(head);
+        sphere(head,blue,0,.08,0,.42,.43,.38,24);
+        for(const s of [-1,1]){
+          sphere(head,blue,s*.3,.51,-.03,.16,.52,.14);
+          sphere(head,inner,s*.3,.53,.09,.085,.35,.035);
+          sphere(head,dark,s*.3,.52,.125,.035,.19,.018,10);
+          eyes(head,[s*.19],.12,.34,.06,'#d7c85d');
+          capsule(g,blue,s*.48,.83,.01,.18,.5,s*.18);
+          sphere(g,blue,s*.51,.54,.16,.2,.19,.22);
+          sphere(g,blue,s*.27,.34,.04,.17,.33,s*.08);
+          sphere(g,dark,s*.27,.17,.16,.18,.09,.24);
+        }
+        sphere(head,dark,0,-.1,.34,.17,.11,.09);
+        sphere(head,'#242525',-.06,-.12,.41,.025,.02,.02,10);
+        sphere(head,'#242525',.06,-.12,.41,.025,.02,.02,10);
+        // Thick tail trails behind the legs.
+        capsule(g,blue,0,.58,-.66,.15,.64,Math.PI/2);
+        sphere(g,blue,0,.47,-1.02,.13,.12,.27);
+        // Joey clearly visible sitting in the pouch.
+        sphere(g,baby,0,1.15,.62,.22,.25,.14);
+        sphere(g,baby,-.15,1.34,.61,.075,.14,.065);
+        sphere(g,baby,.15,1.34,.61,.075,.14,.065);
+        eyes(g,[-.075,.075],1.18,.75,.025,'#3b4945');
+        sphere(g,inner,0,1.0,.72,.13,.1,.035);
       }
       g.userData.species=name;return g;
     };
