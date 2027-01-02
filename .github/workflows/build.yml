@@ -18,5 +18,7 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Validate 3D model assets
+        run: npm run validate:assets
       - name: Build application
         run: npm run build
