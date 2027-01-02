@@ -5,7 +5,7 @@ export type StatName='hp'|'attack'|'defense'|'specialAttack'|'specialDefense'|'s
 export type StatValues=Record<StatName,number>;
 export type StatusCondition='none'|'poison'|'burn'|'paralysis'|'sleep'|'freeze'|'confusion';
 export type NatureName='Hardy'|'Lonely'|'Brave'|'Adamant'|'Naughty'|'Bold'|'Docile'|'Relaxed'|'Impish'|'Lax'|'Timid'|'Hasty'|'Serious'|'Jolly'|'Naive'|'Modest'|'Mild'|'Quiet'|'Bashful'|'Rash'|'Calm'|'Gentle'|'Sassy'|'Careful'|'Quirky';
-export type PartyMember={name:string;level:number;xp:number;hp:number;maxHp:number;ability:string;moves:string[];id?:string;ivs?:StatValues;evs?:StatValues;nature?:NatureName;status?:StatusCondition;heldItem?:string};
+export type PartyMember={name:string;level:number;xp:number;hp:number;maxHp:number;ability:string;moves:string[];id?:string;ivs?:StatValues;evs?:StatValues;nature?:NatureName;status?:StatusCondition;heldItem?:string;shiny?:boolean};
 const move=(name:string,type:PokemonType,power:number,category:'Physical'|'Special'|'Status',cooldown:number,description:string):MoveData=>({name,type,power,category,cooldown,description});
 export const MOVE_DATA:Record<string,MoveData>=Object.fromEntries([
  move('Tackle','Normal',40,'Physical',2.8,'A physical charge.'),
@@ -126,6 +126,7 @@ export const experienceToNextLevel=(level:number)=>Math.max(0,experienceForLevel
 
 export const SPECIES_CATCH_RATE:Record<string,number>={Wattlekit:180,Dustimp:140,Sandile:180,Krokorok:90,Krookodile:45,Trapinch:255,Vibrava:120,Flygon:45,Cacnea:190,Cacturne:60,Kangaskhan:45};
 export type CaptureBall='Poke Ball'|'Great Ball'|'Ultra Ball'|'Dusk Ball';
+export const CAPTURE_BALLS:CaptureBall[]=['Poke Ball','Great Ball','Ultra Ball','Dusk Ball'];
 export const BALL_MULTIPLIER:Record<CaptureBall,number>={'Poke Ball':1,'Great Ball':1.5,'Ultra Ball':2,'Dusk Ball':2.5};
 export const calculateCaptureChance=(name:string,currentHp:number,maxHp:number,ball:CaptureBall='Poke Ball',status:StatusCondition='none',alpha=false)=>{
  const catchRate=SPECIES_CATCH_RATE[name]??120;
