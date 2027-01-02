@@ -449,7 +449,7 @@ export default function App() {
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0;
+    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,jumpBuffer=0,coyoteTime=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0;
     const activePointers=new Map<number,{x:number;y:number}>();
     const velocity=new THREE.Vector3();
     const pointerDown=(e:PointerEvent)=>{
@@ -517,17 +517,18 @@ export default function App() {
       const forward=new THREE.Vector3(Math.sin(cameraYaw),0,-Math.cos(cameraYaw));
       const right=new THREE.Vector3(Math.cos(cameraYaw),0,Math.sin(cameraYaw));
       const desired=new THREE.Vector3().addScaledVector(forward,inputY*normal).addScaledVector(right,inputX*normal);
-      const wantsSprint=controls.current.sprint||keys.has('shift');
-      const sprintingNow=wantsSprint&&staminaRef.current>0.5&&length>.08;
-      if(sprintingNow)staminaRef.current=Math.max(0,staminaRef.current-dt*24);
-      else staminaRef.current=Math.min(100,staminaRef.current+dt*16);
-      staminaUiClock.current+=dt;
-      if(staminaUiClock.current>.15){staminaUiClock.current=0;setStamina(Math.round(staminaRef.current));}
-      const topSpeed=sprintingNow?7.35:4.65;
-      desired.multiplyScalar(length>.08?topSpeed*Math.min(1,length):0);
-      // Build speed progressively, with stronger braking and controlled direction changes.
       const hasInput=length>.08;
-      const acceleration=hasInput?(sprintingNow?23:18):25;
+      const wantsSprint=controls.current.sprint||keys.has('shift');
+      const sprintingNow=wantsSprint&&staminaRef.current>0.5&&hasInput;
+      // A longer, steadier stamina reserve makes sprinting useful for exploration.
+      if(sprintingNow)staminaRef.current=Math.max(0,staminaRef.current-dt*15);
+      else staminaRef.current=Math.min(100,staminaRef.current+dt*22);
+      staminaUiClock.current+=dt;
+      if(staminaUiClock.current>.12){staminaUiClock.current=0;setStamina(Math.round(staminaRef.current));}
+      const topSpeed=sprintingNow?8.8:4.65;
+      desired.multiplyScalar(hasInput?topSpeed*Math.min(1,length):0);
+      // Sprint has a stronger push-off; normal movement stays controlled and responsive.
+      const acceleration=hasInput?(sprintingNow?29:18):25;
       const velocityDelta=desired.clone().sub(velocity);
       const deltaLength=velocityDelta.length();
       if(deltaLength>0)velocity.add(velocityDelta.multiplyScalar(Math.min(1,acceleration*dt/deltaLength)));
@@ -542,11 +543,28 @@ export default function App() {
         player.rotation.y+=angle*(1-Math.exp(-dt*turnRate));
       }
       const groundY=terrainHeightAt(player.position.x,player.position.z);
-      if(controls.current.jump&&player.position.y<=groundY+.04)jumpVelocity=5.0;
+      const grounded=player.position.y<=groundY+.055&&jumpVelocity<=0;
+      coyoteTime=grounded ? .13 : Math.max(0,coyoteTime-dt);
+      if(controls.current.jump)jumpBuffer=.16;
+      else jumpBuffer=Math.max(0,jumpBuffer-dt);
       controls.current.jump=false;
-      jumpVelocity-=12.5*dt;
+      // Small input buffer and coyote window make mobile taps reliable near take-off/landing.
+      if(jumpBuffer>0&&coyoteTime>0){
+        if(staminaRef.current>=10){
+          jumpVelocity=6.2;
+          player.position.y=Math.max(player.position.y,groundY+.025);
+          staminaRef.current=Math.max(0,staminaRef.current-10);
+          setMessage('You leap over the red earth.');
+        }else{
+          setMessage('You need more stamina before jumping.');
+        }
+        jumpBuffer=0;coyoteTime=0;
+      }
+      jumpVelocity-=17.5*dt;
       player.position.y=Math.max(groundY,player.position.y+jumpVelocity*dt);
-      if(player.position.y<=groundY+.001)jumpVelocity=0;
+      if(player.position.y<=groundY+.001&&jumpVelocity<0)jumpVelocity=0;
+      const airborne=player.position.y>groundY+.08;
+      const jumpBlend=airborne?THREE.MathUtils.clamp(Math.abs(jumpVelocity)/6.2,0,1):0;
       const moveAmount=THREE.MathUtils.clamp(horizontalSpeed/topSpeed,0,1);
       const gaitTarget=THREE.MathUtils.clamp(moveAmount*1.18,0,1);
       const gaitBlend=THREE.MathUtils.damp(player.userData.gaitBlend??0,gaitTarget,12,dt);
@@ -557,15 +575,17 @@ export default function App() {
       const stride=Math.sin(gaitPhase*2.0)*.52*gaitBlend;
       const counterStride=Math.sin(gaitPhase*2.0+Math.PI)*.52*gaitBlend;
       (player.userData.legs as THREE.Group[]).forEach((leg,i)=>{
-        leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,i===0?stride:counterStride,16,dt);
+        const walkPose=i===0?stride:counterStride;
+        leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,walkPose-jumpBlend*.24,16,dt);
       });
       (player.userData.arms as THREE.Group[]).forEach((arm,i)=>{
-        arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,i===0?counterStride*.78:stride*.78,14,dt);
+        const runPose=i===0?counterStride*.78:stride*.78;
+        arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,runPose-jumpBlend*.48,14,dt);
       });
       const footfall=Math.abs(Math.sin(gaitPhase*2.0))*gaitBlend;
-      const bodyBob=footfall*(sprintingNow?.055:.032);
+      const bodyBob=footfall*(sprintingNow ? .055 : .032);
       torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.12,12,dt);
-      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow?.075:.035),9,dt);
+      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(gaitPhase*2)*.018*gaitBlend,10,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
       wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}});
@@ -599,7 +619,7 @@ export default function App() {
     setStick({x,y});controls.current.x=x;controls.current.y=-y;
   };
   const resetStick=()=>{setStick({x:0,y:0});controls.current.x=0;controls.current.y=0;};
-  const jump=()=>{if(staminaRef.current<12){setMessage('You need more stamina before jumping.');return;}staminaRef.current=Math.max(0,staminaRef.current-12);setStamina(Math.round(staminaRef.current));controls.current.jump=true;setMessage('You leap over the red earth.');};
+  const jump=()=>{controls.current.jump=true;};
   const interact=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon to observe it.');return;}setMessage(nearbySpecies+' is watching you curiously. Tap THROW to try a capture capsule, or BATTLE to weaken it first.');};
   const startBattle=()=>{if(!nearbySpecies){setMessage('Move closer to a wild Pokémon before starting a battle.');return;}if(activeMember.hp<=0){setMessage('Your active Pokémon is exhausted. Switch to a healthy party member or heal it.');return;}const encounter=wildRefs.current.find(entity=>entity.name===nearbySpecies);if(!encounter)return;setBattleTarget(encounter.name);setBattleLevel(encounter.level);setBattleRarity(encounter.rarity);setBattleAlpha(encounter.alpha);setBattleRewardXp((encounter.level*8)+(encounter.rarity==='Rare'?20:0)+(encounter.alpha?45:0));setBattleOpen(true);setMessage((encounter.alpha?'An ALPHA ':'A wild ')+encounter.name+' (Lv. '+encounter.level+') is ready to battle!');};
   const throwCapsule=()=>{if(!nearbySpecies){setMessage('You are too far away. Get closer to a wild Pokémon.');return;}if(capsules<=0){setMessage('You are out of capture capsules.');return;}const target=nearbySpecies;const encounter=wildRefs.current.find(entity=>entity.name===target);const chance=(encounter?.rarity==='Rare'?.32:encounter?.rarity==='Uncommon'?.48:.62)-(encounter?.alpha?.22:0);setCapsules(value=>Math.max(0,value-1));if(Math.random()<chance){const caught=createPartyMember(target,encounter?.level??3);setTeam(current=>current.includes(target)?current:[...current,target]);setCollection(current=>current.some(member=>member.name===target)?current:[...current,caught]);setParty(current=>current.some(member=>member.name===target)||current.length>=6?current:[...current,caught]);setNearbySpecies('');setMessage('Capture successful! '+target+(party.length>=6?' has been sent to your Pasture.':' has joined your party.'));}else setMessage('The capsule shook, then opened! '+target+' escaped. Try again while you are close.');};
@@ -619,7 +639,7 @@ export default function App() {
     {nearbySpecies&&(()=>{const encounter=wildRefs.current.find(entity=>entity.name===nearbySpecies);return <div className={'creature-tag'+(encounter?.alpha?' alpha-tag':'')}><span className="tag-dot"/>{encounter?.alpha?'ALPHA ':''}{nearbySpecies.toUpperCase()} <small>LV {encounter?.level??'?'}</small><small> · {encounter?.rarity?.toUpperCase()??'WILD'}</small></div>;})()}
     <div className="mobile-controls">
       <div className="stick-base" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);}} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveStick(e);}} onPointerUp={e=>{e.preventDefault();resetStick();}} onPointerCancel={resetStick} onLostPointerCapture={resetStick} aria-label="Movement joystick" role="application"><div className="stick-knob" style={{transform:`translate(${stick.x*37}px,${stick.y*37}px)`}}/></div>
-      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
+      <div className="right-controls"><button className={sprinting?'control-button active':'control-button'} onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);controls.current.sprint=true;setSprinting(true);}} onPointerUp={()=>{controls.current.sprint=false;setSprinting(false);}} onPointerCancel={()=>{controls.current.sprint=false;setSprinting(false);}} onLostPointerCapture={()=>{controls.current.sprint=false;setSprinting(false);}}><Zap size={19}/><span>SPRINT</span></button><button className="control-button" onPointerDown={e=>e.preventDefault()} onClick={jump}><span className="jump-symbol">↑</span><span>JUMP</span></button></div>
     </div>
     <div className="field-message" role="status"><span>✦</span>{message}</div>
     {nearbySpecies&&<div className="encounter-actions"><button className="field-action observe" onClick={interact}><Heart size={17}/><span>OBSERVE</span></button><button className="field-action battle" onClick={startBattle} disabled={partnerHp<=0}>BATTLE</button><button className="field-action capture" onClick={throwCapsule} disabled={capsules===0}>CAPTURE <small>{capsules}</small></button></div>}
