@@ -56,7 +56,17 @@ export const MOVE_DATA:Record<string,MoveData>=Object.fromEntries([
  move('Power-Up Punch','Fighting',40,'Physical',4.3,'A punch that builds attack power.'),
  move('Dust Veil','Original',0,'Status',7,'Reduces the next incoming hit.'),
  move('Bush Rush','Original',25,'Physical',3.4,'A quick close-range rush.'),
- move('Wattle Peck','Original',19,'Physical',2.5,'A quick pecking strike.')
+ move('Wattle Peck','Original',19,'Physical',2.5,'A quick pecking strike.'),
+ move('Scratch','Normal',40,'Physical',2.8,'Scratches the target with sharp claws.'),
+ move('Defense Curl','Normal',0,'Status',4.5,'Curls up to raise Defence.'),
+ move('Rollout','Rock',30,'Physical',3.8,'Rolls into the target with increasing force.'),
+ move('Swift','Normal',60,'Special',3.4,'Fires star-shaped rays that do not miss.'),
+ move('Fury Swipes','Normal',18,'Physical',3.5,'Rakes the target with repeated claws.'),
+ move('Slash','Normal',70,'Physical',4.2,'Slashes with sharp claws.'),
+ move('Flame Wheel','Fire',60,'Physical',4,'Wraps the user in fire and charges.'),
+ move('Flame Charge','Fire',50,'Physical',3.8,'Attacks in a burst of flame and builds Speed.'),
+ move('Lava Plume','Fire',80,'Special',4.8,'Sends out a burst of scorching lava.'),
+ move('Flamethrower','Fire',90,'Special',4.8,'A strong stream of fire.')
 ].map(entry=>[entry.name,entry]));
 // Species types, abilities and level-up move data are checked against Serebii's Pokédex.
 // Where Legends: Z-A has its own move list, that list is used for this game's cooldown-based battles.
@@ -71,7 +81,12 @@ export const SPECIES_DATA:Record<string,SpeciesData>={
  Flygon:{name:'Flygon',types:['Ground','Dragon'],abilities:['Levitate'],moves:[MOVE_DATA.Bulldoze,MOVE_DATA.Bite,MOVE_DATA['Quick Attack'],MOVE_DATA['Sand Tomb']],habitat:'Desert dunes'},
  Cacnea:{name:'Cacnea',types:['Grass'],abilities:['Sand Veil'],hiddenAbility:'Water Absorb',moves:[MOVE_DATA['Poison Sting'],MOVE_DATA['Leer'],MOVE_DATA.Absorb,MOVE_DATA.Growth,MOVE_DATA['Leech Seed'],MOVE_DATA['Sand Attack'],MOVE_DATA['Bullet Seed'],MOVE_DATA['Power Trip'],MOVE_DATA.Ingrain,MOVE_DATA.Payback,MOVE_DATA.Spikes],learnset:[{name:'Poison Sting',level:1},{name:'Leer',level:1},{name:'Absorb',level:4},{name:'Growth',level:7},{name:'Leech Seed',level:10},{name:'Sand Attack',level:13},{name:'Bullet Seed',level:16},{name:'Power Trip',level:19},{name:'Ingrain',level:22},{name:'Payback',level:26},{name:'Spikes',level:30}],evolution:{name:'Cacturne',level:32},habitat:'Arid scrubland'},
  Cacturne:{name:'Cacturne',types:['Grass','Dark'],abilities:['Sand Veil','Water Absorb'],moves:[MOVE_DATA.Absorb,MOVE_DATA['Needle Arm'],MOVE_DATA.Bite,MOVE_DATA['Sand Tomb']],habitat:'Arid scrubland'},
- Kangaskhan:{name:'Kangaskhan',types:['Normal'],abilities:['Early Bird','Scrappy'],hiddenAbility:'Inner Focus',moves:[MOVE_DATA.Tackle,MOVE_DATA['Tail Whip'],MOVE_DATA.Growl,MOVE_DATA.Bite,MOVE_DATA['Focus Energy'],MOVE_DATA.Headbutt,MOVE_DATA['Take Down'],MOVE_DATA.Crunch,MOVE_DATA.Endure,MOVE_DATA.Outrage],learnset:[{name:'Tackle',level:1},{name:'Tail Whip',level:1},{name:'Growl',level:4},{name:'Bite',level:12},{name:'Focus Energy',level:20},{name:'Headbutt',level:24},{name:'Take Down',level:32},{name:'Crunch',level:36},{name:'Endure',level:40},{name:'Outrage',level:48}],habitat:'Open woodland'}
+ Kangaskhan:{name:'Kangaskhan',types:['Normal'],abilities:['Early Bird','Scrappy'],hiddenAbility:'Inner Focus',moves:[MOVE_DATA.Tackle,MOVE_DATA['Tail Whip'],MOVE_DATA.Growl,MOVE_DATA.Bite,MOVE_DATA['Focus Energy'],MOVE_DATA.Headbutt,MOVE_DATA['Take Down'],MOVE_DATA.Crunch,MOVE_DATA.Endure,MOVE_DATA.Outrage],learnset:[{name:'Tackle',level:1},{name:'Tail Whip',level:1},{name:'Growl',level:4},{name:'Bite',level:12},{name:'Focus Energy',level:20},{name:'Headbutt',level:24},{name:'Take Down',level:32},{name:'Crunch',level:36},{name:'Endure',level:40},{name:'Outrage',level:48}],habitat:'Open woodland'},
+ Cyndaquil:{name:'Cyndaquil',types:['Fire'],abilities:['Blaze'],hiddenAbility:'Flash Fire',moves:[MOVE_DATA.Tackle,MOVE_DATA.Leer,MOVE_DATA.Ember,MOVE_DATA['Quick Attack'],MOVE_DATA['Flame Wheel'],MOVE_DATA.Swift,MOVE_DATA['Flame Charge'],MOVE_DATA['Lava Plume'],MOVE_DATA.Flamethrower],learnset:[{name:'Tackle',level:1},{name:'Leer',level:1},{name:'Ember',level:6},{name:'Quick Attack',level:10},{name:'Flame Wheel',level:13},{name:'Swift',level:19},{name:'Flame Charge',level:22},{name:'Lava Plume',level:28},{name:'Flamethrower',level:31}],evolution:{name:'Quilava',level:14},habitat:'Warm rocky scrub'},
+ Quilava:{name:'Quilava',types:['Fire'],abilities:['Blaze'],hiddenAbility:'Flash Fire',moves:[MOVE_DATA.Ember,MOVE_DATA['Quick Attack'],MOVE_DATA['Flame Wheel'],MOVE_DATA.Swift,MOVE_DATA['Flame Charge'],MOVE_DATA['Lava Plume'],MOVE_DATA.Flamethrower],evolution:{name:'Typhlosion',level:36},habitat:'Warm rocky scrub'},
+ Typhlosion:{name:'Typhlosion',types:['Fire'],abilities:['Blaze'],hiddenAbility:'Flash Fire',moves:[MOVE_DATA['Flame Wheel'],MOVE_DATA['Flame Charge'],MOVE_DATA['Lava Plume'],MOVE_DATA.Flamethrower],habitat:'Volcanic slopes'},
+ Sandshrew:{name:'Sandshrew',types:['Ground'],abilities:['Sand Veil'],hiddenAbility:'Sand Rush',moves:[MOVE_DATA.Scratch,MOVE_DATA['Defense Curl'],MOVE_DATA['Sand Attack'],MOVE_DATA.Rollout,MOVE_DATA.Swift,MOVE_DATA['Fury Swipes'],MOVE_DATA.Slash,MOVE_DATA.Dig],learnset:[{name:'Scratch',level:1},{name:'Defense Curl',level:1},{name:'Sand Attack',level:3},{name:'Rollout',level:6},{name:'Swift',level:9},{name:'Fury Swipes',level:12},{name:'Slash',level:15},{name:'Dig',level:18}],evolution:{name:'Sandslash',level:22},habitat:'Loose red sand'},
+ Sandslash:{name:'Sandslash',types:['Ground'],abilities:['Sand Veil'],hiddenAbility:'Sand Rush',moves:[MOVE_DATA.Scratch,MOVE_DATA['Defense Curl'],MOVE_DATA.Rollout,MOVE_DATA.Swift,MOVE_DATA['Fury Swipes'],MOVE_DATA.Slash,MOVE_DATA.Dig],habitat:'Rocky desert ridges'}
 };
 export const TYPE_EFFECTIVENESS:Record<string,Record<string,number>>={
  Normal:{Rock:.5,Ghost:0,Steel:.5},Fire:{Fire:.5,Water:.5,Grass:2,Ice:2,Bug:2,Rock:.5,Dragon:.5,Steel:2},Water:{Fire:2,Water:.5,Grass:.5,Ground:2,Rock:2,Dragon:.5},Electric:{Water:2,Electric:.5,Grass:.5,Ground:0,Flying:2,Dragon:.5},Grass:{Fire:.5,Water:2,Grass:.5,Poison:.5,Ground:2,Flying:.5,Bug:.5,Rock:2,Dragon:.5,Steel:.5},Ice:{Fire:.5,Water:.5,Grass:2,Ground:2,Flying:2,Dragon:2,Steel:.5},Fighting:{Normal:2,Ice:2,Rock:2,Dark:2,Steel:2,Poison:.5,Flying:.5,Psychic:.5,Bug:.5,Ghost:0,Fairy:.5},Poison:{Grass:2,Poison:.5,Ground:.5,Rock:.5,Ghost:.5,Steel:0,Fairy:2},Ground:{Fire:2,Electric:2,Grass:.5,Poison:2,Flying:0,Bug:.5,Rock:2,Steel:2},Flying:{Grass:2,Fighting:2,Bug:2,Electric:.5,Rock:.5,Steel:.5},Psychic:{Fighting:2,Poison:2,Psychic:.5,Dark:0,Steel:.5},Bug:{Grass:2,Psychic:2,Dark:2,Fire:.5,Fighting:.5,Poison:.5,Flying:.5,Ghost:.5,Steel:.5,Fairy:.5},Rock:{Fire:2,Ice:2,Fighting:.5,Ground:.5,Flying:2,Bug:2,Steel:.5},Ghost:{Normal:0,Psychic:2,Ghost:2,Dark:.5},Dragon:{Dragon:2,Steel:.5,Fairy:0},Dark:{Fighting:.5,Psychic:2,Ghost:2,Dark:.5,Fairy:.5},Steel:{Fire:.5,Water:.5,Electric:.5,Ice:2,Rock:2,Fairy:2,Steel:.5},Fairy:{Fire:.5,Fighting:2,Poison:.5,Dragon:2,Dark:2,Steel:.5}
@@ -96,7 +111,12 @@ export const BASE_STATS:Record<string,StatValues>={
  Flygon:{hp:80,attack:100,defense:80,specialAttack:80,specialDefense:80,speed:100},
  Cacnea:{hp:50,attack:85,defense:40,specialAttack:85,specialDefense:40,speed:35},
  Cacturne:{hp:70,attack:115,defense:60,specialAttack:115,specialDefense:60,speed:55},
- Kangaskhan:{hp:105,attack:95,defense:80,specialAttack:40,specialDefense:80,speed:90}
+ Kangaskhan:{hp:105,attack:95,defense:80,specialAttack:40,specialDefense:80,speed:90},
+ Cyndaquil:{hp:39,attack:52,defense:43,specialAttack:60,specialDefense:50,speed:65},
+ Quilava:{hp:58,attack:64,defense:58,specialAttack:80,specialDefense:65,speed:80},
+ Typhlosion:{hp:78,attack:84,defense:78,specialAttack:109,specialDefense:85,speed:100},
+ Sandshrew:{hp:50,attack:75,defense:85,specialAttack:20,specialDefense:30,speed:40},
+ Sandslash:{hp:75,attack:100,defense:110,specialAttack:45,specialDefense:55,speed:65}
 };
 export const NATURES:NatureName[]=['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
 const NATURE_MODIFIERS:Partial<Record<NatureName,{up:StatName;down:StatName}>>={
@@ -117,7 +137,7 @@ export const calculateStats=(member:PartyMember):StatValues=>{
  return result;
 };
 export const awardEffortValues=(member:PartyMember,defeatedSpecies:string):PartyMember=>{
- const yieldStats:Record<string,Partial<StatValues>>={Sandile:{attack:1},Krokorok:{attack:2},Krookodile:{attack:2,speed:1},Trapinch:{attack:1},Vibrava:{attack:1,speed:1},Flygon:{attack:1,speed:2},Cacnea:{specialAttack:1},Cacturne:{attack:1,specialAttack:1},Kangaskhan:{hp:2}};
+ const yieldStats:Record<string,Partial<StatValues>>={Sandile:{attack:1},Krokorok:{attack:2},Krookodile:{attack:2,speed:1},Trapinch:{attack:1},Vibrava:{attack:1,speed:1},Flygon:{attack:1,speed:2},Cacnea:{specialAttack:1},Cacturne:{attack:1,specialAttack:1},Kangaskhan:{hp:2},Cyndaquil:{specialAttack:1},Quilava:{specialAttack:1},Typhlosion:{specialAttack:3},Sandshrew:{defense:1},Sandslash:{defense:2}};
  const earned=yieldStats[defeatedSpecies]??{hp:1};const evs={...(member.evs??{hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0})};let total=Object.values(evs).reduce((a,b)=>a+b,0);
  Object.entries(earned).forEach(([key,value])=>{const stat=key as StatName;const amount=Math.min(value??0,Math.max(0,252-evs[stat]),Math.max(0,510-total));evs[stat]+=amount;total+=amount;});
  return {...member,evs};
@@ -127,7 +147,7 @@ export const experienceToNextLevel=(level:number)=>Math.max(0,experienceForLevel
 export const experienceProgress=(member:PartyMember)=>{const current=member.totalXp??experienceForLevel(member.level)+member.xp;const start=experienceForLevel(member.level);const needed=experienceToNextLevel(member.level);return {current,totalForLevel:needed,progress:Math.max(0,Math.min(100,needed?((current-start)/needed)*100:100)),remaining:Math.max(0,experienceForLevel(Math.min(100,member.level+1))-current)};};
 
 
-export const SPECIES_CATCH_RATE:Record<string,number>={Wattlekit:180,Dustimp:140,Sandile:180,Krokorok:90,Krookodile:45,Trapinch:255,Vibrava:120,Flygon:45,Cacnea:190,Cacturne:60,Kangaskhan:45};
+export const SPECIES_CATCH_RATE:Record<string,number>={Wattlekit:180,Dustimp:140,Sandile:180,Krokorok:90,Krookodile:45,Trapinch:255,Vibrava:120,Flygon:45,Cacnea:190,Cacturne:60,Kangaskhan:45,Cyndaquil:45,Quilava:45,Typhlosion:45,Sandshrew:255,Sandslash:90};
 export type CaptureBall='Poke Ball'|'Great Ball'|'Ultra Ball'|'Dusk Ball';
 export const CAPTURE_BALLS:CaptureBall[]=['Poke Ball','Great Ball','Ultra Ball','Dusk Ball'];
 export const STAT_STAGE_MULTIPLIER=(stage:number)=>stage>=0?(3+Math.min(6,stage))/3:3/(3+Math.max(-6,stage));
