@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
-import { getAvailableEncounters, REGIONAL_ENCOUNTERS, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather } from './data/encounters';
+import { getAvailableEncounters, REGIONAL_ENCOUNTERS, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather, type AustralianRegion } from './data/encounters';
 import { createPartyMember, ensureIndividualData, calculateStats, calculateCaptureChance, MOVE_DATA, SPECIES_DATA, experienceProgress, type PartyMember, type StatusCondition, type CaptureBall, CAPTURE_BALLS } from './data/pokemon';
 
 type Panel = 'dex' | 'bag' | 'map' | 'party' | null;
@@ -33,7 +33,7 @@ const smoothNoise=(x:number,z:number)=>{
   const a=hash2(ix,iz),b=hash2(ix+1,iz),c=hash2(ix,iz+1),d=hash2(ix+1,iz+1);
   return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,sx),THREE.MathUtils.lerp(c,d,sx),sz)*2-1;
 };
-const terrainHeightAt=(x:number,z:number)=>{
+const redCentreTerrainHeightAt=(x:number,z:number)=>{
   const broad=smoothNoise(x*.018+13,z*.018-7)*1.45;
   const medium=smoothNoise(x*.052-4,z*.052+9)*.58;
   const fine=smoothNoise(x*.14+2,z*.14)*.13;
@@ -47,6 +47,7 @@ export default function App() {
   const mount = useRef<HTMLDivElement>(null);
   const controls = useRef<Controls>({x:0,y:0,sprint:false,jump:false,climb:false});
   const [panel,setPanel] = useState<Panel>(null);
+  const [activeRegion,setActiveRegion] = useState<AustralianRegion>(()=>window.localStorage.getItem('al-region')==='Tropical North'?'Tropical North':'Red Centre');
   const [message,setMessage] = useState('Explore the Red Centre. A wild Wattlekit is just ahead.');
   const [team,setTeam] = useState<string[]>(()=>{try{return JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];}catch{return [];}});
   const [party,setParty] = useState<PartyMember[]>(()=>{try{const saved=JSON.parse(window.localStorage.getItem('al-party')||'null') as PartyMember[]|null;if(Array.isArray(saved)&&saved.length)return saved.slice(0,6).map(ensureIndividualData);const oldTeam=JSON.parse(window.localStorage.getItem('al-team')||'[]') as string[];const oldLevel=Math.max(1,Number(window.localStorage.getItem('al-partner-level')||3));const oldXp=Math.max(0,Number(window.localStorage.getItem('al-experience')||0));const members=oldTeam.slice(0,6).map(name=>createPartyMember(name,name==='Wattlekit'?oldLevel:3));if(!members.some(member=>member.name==='Wattlekit'))members.unshift(createPartyMember('Wattlekit',oldLevel));return members.slice(0,6).map(member=>ensureIndividualData(member.name==='Wattlekit'?{...member,xp:oldXp,hp:Math.min(member.maxHp,Math.max(0,Number(window.localStorage.getItem('al-partner-hp')||member.maxHp)))}:member));}catch{return [createPartyMember('Wattlekit')];}});
@@ -92,7 +93,8 @@ export default function App() {
 
   useEffect(()=>{worldClockRef.current=gameHour;weatherRef.current=weather;},[gameHour,weather]);
 
-  useEffect(()=>{const timer=window.setInterval(()=>{setGameHour(hour=>(hour+1)%24);},90000);const weatherTimer=window.setInterval(()=>{setWeather(current=>{const options:EncounterWeather[]=['Clear','Overcast','Rain','Dust'];return options[(options.indexOf(current)+1+Math.floor(Math.random()*2))%options.length];});},240000);return()=>{window.clearInterval(timer);window.clearInterval(weatherTimer);};},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>{setGameHour(hour=>(hour+1)%24);},90000);const weatherTimer=window.setInterval(()=>{setWeather(current=>{const options:EncounterWeather[]=activeRegion==='Tropical North'?['Clear','Overcast','Rain']:['Clear','Overcast','Rain','Dust'];return options[(options.indexOf(current)+1+Math.floor(Math.random()*2))%options.length];});},240000);return()=>{window.clearInterval(timer);window.clearInterval(weatherTimer);};},[activeRegion]);
+  useEffect(()=>{window.localStorage.setItem('al-region',activeRegion);if(activeRegion==='Tropical North'&&weather==='Dust')setWeather('Clear');},[activeRegion,weather]);
 
   useEffect(()=>{
     // Owning a species must not remove every wild member of that species from the world.
@@ -116,14 +118,16 @@ export default function App() {
   useEffect(()=>{
     if(!mount.current)return;
     const host=mount.current;
+    const tropical=activeRegion==='Tropical North';
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color('#a9c5c3');
-    scene.fog=new THREE.FogExp2('#a9c5c3',0.0085);const worldFog=scene.fog as THREE.FogExp2;
+    const skyColour=tropical?'#9dbbb0':'#a9c5c3';
+    scene.background=new THREE.Color(skyColour);
+    scene.fog=new THREE.FogExp2(skyColour,tropical?.0068:.0085);const worldFog=scene.fog as THREE.FogExp2;
     // A procedural inland sky adds a natural horizon gradient, high thin cloud and warm sun haze.
-    const skyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uTime:{value:0},uNight:{value:0}},vertexShader:'varying vec3 vDirection;void main(){vDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform float uTime;uniform float uNight;varying vec3 vDirection;
+    const skyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uTime:{value:0},uNight:{value:0},uTropical:{value:tropical?1:0}},vertexShader:'varying vec3 vDirection;void main(){vDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform float uTime;uniform float uNight;uniform float uTropical;varying vec3 vDirection;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);}
-      void main(){vec3 d=normalize(vDirection);float h=max(d.y,0.0);vec3 horizon=mix(vec3(.78,.72,.59),vec3(.035,.055,.12),uNight),zenith=mix(vec3(.20,.43,.57),vec3(.008,.018,.065),uNight);vec3 col=mix(horizon,zenith,pow(h,.62));
+      void main(){vec3 d=normalize(vDirection);float h=max(d.y,0.0);vec3 horizon=mix(mix(vec3(.78,.72,.59),vec3(.56,.72,.67),uTropical),vec3(.035,.055,.12),uNight),zenith=mix(vec3(.20,.43,.57),vec3(.008,.018,.065),uNight);vec3 col=mix(horizon,zenith,pow(h,.62));
       float cloudBand=smoothstep(.12,.38,h)*(1.0-smoothstep(.58,.78,h));vec2 p=d.xz*5.5+vec2(uTime*.006,-uTime*.002);float clouds=noise(p)+noise(p*2.1)*.34+noise(p*4.3)*.12;float wisps=smoothstep(.58,.88,clouds)*cloudBand;col=mix(col,vec3(.91,.88,.78),wisps*.34*(1.0-uNight*.85));
       vec3 sunDir=normalize(vec3(-.52,.67,.48));float sunDot=max(dot(d,sunDir),0.0);float halo=pow(sunDot,18.0)*.24+pow(sunDot,95.0)*.48;col+=vec3(1.0,.73,.43)*halo*(1.0-uNight*.98);
       float lowerHaze=(1.0-smoothstep(.015,.22,h))*0.10;col=mix(col,vec3(.78,.67,.53),lowerHaze);gl_FragColor=vec4(col,1.0);}`});
@@ -150,7 +154,8 @@ export default function App() {
     const skyBounce=new THREE.DirectionalLight(0xe0e9d9,.28);skyBounce.position.set(2,18,4);scene.add(skyBounce);
 
     // Procedural Red Centre landscape: seeded terrain, layered earth texture and natural elevation.
-    const worldRandom=(()=>{let seed=91357;return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};})();
+    const worldRandom=(()=>{let seed=tropical?417203:91357;return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};})();
+    const terrainHeightAt=(x:number,z:number)=>{if(!tropical)return redCentreTerrainHeightAt(x,z);const broad=smoothNoise(x*.014+4,z*.014-8)*.82;const rolling=smoothNoise(x*.038-3,z*.038+5)*.34;const fine=smoothNoise(x*.13,z*.13)*.07;const creek=Math.exp(-Math.pow((z+23+Math.sin(x*.045)*7)/7,2))*.38;const spawnFlatten=Math.exp(-((x*x)+(z-1)*(z-1))/210)*.5;return broad+rolling+fine-creek-spawnFlatten;};
     const groundGeometry=new THREE.PlaneGeometry(220,220,180,180);
     const groundPositions=groundGeometry.attributes.position as THREE.BufferAttribute;
     const groundColours:number[]=[];
@@ -158,10 +163,11 @@ export default function App() {
       const x=groundPositions.getX(i),z=-groundPositions.getY(i),height=terrainHeightAt(x,z);
       groundPositions.setZ(i,height);
       const grain=smoothNoise(x*.32,z*.32)*.035+smoothNoise(x*.9,z*.9)*.018;
-      const grassPatch=Math.max(0,smoothNoise(x*.075+21,z*.075-3)-.27)*.13;
+      const grassPatch=Math.max(0,smoothNoise(x*.075+21,z*.075-3)-.27)*(tropical?.24:.13);
       const rockExposure=THREE.MathUtils.clamp((height-1.15)*.12,0,.16);
       const shade=1+grain-grassPatch*.18;
-      groundColours.push(THREE.MathUtils.clamp((.61+rockExposure)*shade,0,1),THREE.MathUtils.clamp((.315+grassPatch+rockExposure*.12)*shade,0,1),THREE.MathUtils.clamp((.19+rockExposure*.04)*shade,0,1));
+      if(tropical)groundColours.push(THREE.MathUtils.clamp((.19+rockExposure*.2)*shade,0,1),THREE.MathUtils.clamp((.34+grassPatch)*shade,0,1),THREE.MathUtils.clamp((.205+rockExposure*.12)*shade,0,1));
+      else groundColours.push(THREE.MathUtils.clamp((.61+rockExposure)*shade,0,1),THREE.MathUtils.clamp((.315+grassPatch+rockExposure*.12)*shade,0,1),THREE.MathUtils.clamp((.19+rockExposure*.04)*shade,0,1));
     }
     groundGeometry.setAttribute('color',new THREE.Float32BufferAttribute(groundColours,3));
     groundGeometry.computeVertexNormals();
@@ -170,7 +176,7 @@ export default function App() {
     const earthCanvas=document.createElement('canvas');earthCanvas.width=512;earthCanvas.height=512;
     const earthContext=earthCanvas.getContext('2d');
     if(earthContext){
-      earthContext.fillStyle='#eee5dc';earthContext.fillRect(0,0,512,512);
+      earthContext.fillStyle=tropical?'#c6d0b9':'#eee5dc';earthContext.fillRect(0,0,512,512);
       for(let i=0;i<14500;i++){
         const shade=worldRandom(),size=.35+worldRandom()*2.1;
         earthContext.fillStyle=shade>.52?'rgba(58,43,34,0.13)':'rgba(255,255,255,0.18)';
@@ -218,7 +224,7 @@ export default function App() {
 
     // Irregular faceted sandstone: custom displaced icosahedra with broken silhouettes,
     // compressed bedding layers and non-uniform erosion rather than round primitive boulders.
-    const rockMaterials=['#80503b','#a96649','#704737','#bd8662','#925c43'].map((colour,i)=>new THREE.MeshStandardMaterial({color:colour,roughness:.96,flatShading:true}));
+    const rockMaterials=(tropical?['#716f55','#89866a','#5e6751','#a19b79','#77765e']:['#80503b','#a96649','#704737','#bd8662','#925c43']).map((colour,i)=>new THREE.MeshStandardMaterial({color:colour,roughness:.96,flatShading:true}));
     const makeSandstone=(seed:number)=>{
       const geometry=new THREE.IcosahedronGeometry(1,2);
       const positions=geometry.attributes.position as THREE.BufferAttribute;
@@ -287,22 +293,22 @@ export default function App() {
     }
 
     // Eucalypts have leaning trunks, visible branches and irregular, airy crowns.
-    const bark=mat('#68513e'),barkLight=mat('#92745a');
+    const bark=mat(tropical?'#514b38':'#68513e'),barkLight=mat(tropical?'#796b4b':'#92745a');
     const leafMaterial=(colour:string)=>new THREE.MeshPhysicalMaterial({color:colour,roughness:.88,sheen:.32,sheenColor:new THREE.Color('#a9c58b'),sheenRoughness:.78,side:THREE.DoubleSide});
-    const leafA=leafMaterial('#536f55'),leafB=leafMaterial('#78906a'),leafC=leafMaterial('#3f604d'),leafD=leafMaterial('#8b966d'),leafE=leafMaterial('#657d61');
+    const leafA=leafMaterial(tropical?'#315e3d':'#536f55'),leafB=leafMaterial(tropical?'#4e7c48':'#78906a'),leafC=leafMaterial(tropical?'#244d38':'#3f604d'),leafD=leafMaterial(tropical?'#7b9a55':'#8b966d'),leafE=leafMaterial(tropical?'#47704b':'#657d61');
     const swayingTrees:Array<{group:THREE.Group;phase:number;strength:number}>=[];
-    for(let i=0;i<54;i++){
+    for(let i=0;i<(tropical?92:54);i++){
       const x=(worldRandom()-.5)*82,z=(worldRandom()-.5)*82;
       if(Math.abs(x)<7&&z>-13&&z<11)continue;
       const tree=new THREE.Group();tree.position.set(x,terrainHeightAt(x,z),z);tree.rotation.y=worldRandom()*Math.PI*2;scene.add(tree);
       treeColliders.push({x,z,radius:.48});
-      const h=2.8+worldRandom()*3.1,lean=(worldRandom()-.5)*.2;
+      const h=(tropical?4.1:2.8)+worldRandom()*(tropical?3.8:3.1),lean=(worldRandom()-.5)*.2;
       const trunk=mesh(new THREE.CylinderGeometry(.12,.28,h,9),i%3===0?barkLight:bark,tree,lean,h/2,0);trunk.rotation.z=lean;
       for(let b=0;b<3;b++){
         const branch=mesh(new THREE.CylinderGeometry(.035,.095,1.2+worldRandom()*.5,7),bark,tree,(worldRandom()-.5)*.6,h*.55+b*.24,0);
         branch.rotation.z=(b-1)*.72+lean;branch.rotation.x=(worldRandom()-.5)*.6;
       }
-      for(let c=0;c<5;c++){
+      for(let c=0;c<(tropical?7:5);c++){
         const crown=mesh(new THREE.IcosahedronGeometry(.7+worldRandom()*.55,1),[leafA,leafB,leafC][c%3],tree,(worldRandom()-.5)*1.35,h+.25+(worldRandom()-.5)*.8,(worldRandom()-.5)*1.05);
         crown.scale.set(.85+worldRandom()*.5,1.05+worldRandom()*.45,.8+worldRandom()*.45);
         if(c===4&&worldRandom()>.45){
@@ -314,8 +320,8 @@ export default function App() {
     }
 
     // Spinifex, low saltbush, dry grass tufts and small flowering scrub.
-    const scrubMat=[mat('#6d794b'),mat('#879052'),mat('#4d694b'),mat('#a18a54')];
-    for(let i=0;i<245;i++){
+    const scrubMat=(tropical?['#315b3c','#477448','#284d37','#79945a']:['#6d794b','#879052','#4d694b','#a18a54']).map(colour=>mat(colour));
+    for(let i=0;i<(tropical?430:245);i++){
       const x=(worldRandom()-.5)*96,z=(worldRandom()-.5)*96;
       if(Math.abs(x)<5&&z>-12&&z<8)continue;
       const bush=new THREE.Group();bush.position.set(x,terrainHeightAt(x,z),z);bush.rotation.y=worldRandom()*Math.PI;scene.add(bush);
@@ -331,10 +337,10 @@ export default function App() {
     // vegetation and ground scatter inexpensive enough for mobile GPUs.
     const foliageRandom=worldRandom;
     const grassGeometry=new THREE.ConeGeometry(.055,.62,5);
-    const grassMaterials=['#687747','#879052','#a18d59','#536b49'].map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:1}));
+    const grassMaterials=(tropical?['#477447','#639052','#7c9c5a','#315b40']:['#687747','#879052','#a18d59','#536b49']).map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:1}));
     const grassInstances=grassMaterials.map(material=>{const batch=new THREE.InstancedMesh(grassGeometry,material,1500);batch.castShadow=false;batch.receiveShadow=false;scene.add(batch);return {batch,count:0};});
     const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
-    const shrubMaterials=['#65764a','#7d8751','#89905a','#536b4b'].map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:.96,flatShading:true}));
+    const shrubMaterials=(tropical?['#315d3d','#477b49','#608d50','#254c38']:['#65764a','#7d8751','#89905a','#536b4b']).map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:.96,flatShading:true}));
     const shrubInstances=shrubMaterials.map(material=>{const batch=new THREE.InstancedMesh(shrubGeometry,material,260);batch.castShadow=false;batch.receiveShadow=false;scene.add(batch);return {batch,count:0};});
     const pebbleGeometry=new THREE.DodecahedronGeometry(1,0);
     const pebbleMaterials=['#9c7253','#b28a65','#70513e'].map(colour=>new THREE.MeshStandardMaterial({color:colour,roughness:1,flatShading:true}));
@@ -398,7 +404,7 @@ export default function App() {
       if(radius>0.001){const angle=Math.atan2(py,px);const edge=1+.035*Math.sin(angle*5+1.2)+.022*Math.sin(angle*9-.7);poolPositions.setXY(i,px*edge,py*edge);}
     }
     poolGeometry.computeVertexNormals();
-    const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#344f43',roughness:.34,metalness:0,clearcoat:.22,clearcoatRoughness:.42,transparent:false});
+    const waterMaterial=new THREE.MeshPhysicalMaterial({color:tropical?'#315f59':'#344f43',roughness:.34,metalness:0,clearcoat:.22,clearcoatRoughness:.42,transparent:false});
     const water=mesh(poolGeometry,waterMaterial,scene,waterX,waterY+.105,waterZ);water.rotation.x=-Math.PI/2;water.name='natural-waterhole';
     const waterOverlay=new THREE.Mesh(new THREE.CircleGeometry(5.53,96),new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform float uTime;varying vec2 vUv;float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}void main(){vec2 p=vUv*vec2(19.0,13.0)+vec2(uTime*.012,-uTime*.008);float n=noise(p)+noise(p*2.0)*.24;float ripple=pow(max(0.0,1.0-abs(n-.52)*9.0),7.0);float caustic=pow(max(0.0,1.0-abs(noise(p*.42)-.5)*7.0),9.0);float alpha=ripple*.075+caustic*.025;gl_FragColor=vec4(.55,.66,.52,alpha);}'}));
     const waterSheen=mesh(new THREE.CircleGeometry(5.51,96),waterOverlay.material,scene,waterX,waterY+.113,waterZ);waterSheen.rotation.x=-Math.PI/2;
@@ -418,6 +424,16 @@ export default function App() {
     }
 
     // Original Wattlekit creature: a detailed, friendly Australian bushland animal.
+    if(tropical){
+      // A shallow winding creek and rainforest floor make the Tropical North a distinct biome.
+      const creekCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-54,0,-31),new THREE.Vector3(-34,0,-26),new THREE.Vector3(-14,0,-30),new THREE.Vector3(5,0,-22),new THREE.Vector3(25,0,-25),new THREE.Vector3(54,0,-16)]);
+      const creekVertices:number[]=[];const creekIndices:number[]=[];const creekSegments=140;
+      for(let i=0;i<=creekSegments;i++){const t=i/creekSegments,p=creekCurve.getPoint(t),tangent=creekCurve.getTangent(t),side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize(),y=terrainHeightAt(p.x,p.z)+.12;creekVertices.push(p.x-side.x*2.25,y,p.z-side.z*2.25,p.x+side.x*2.25,y,p.z+side.z*2.25);if(i<creekSegments){const a=i*2;creekIndices.push(a,a+1,a+2,a+1,a+3,a+2);}}
+      const creekGeometry=new THREE.BufferGeometry();creekGeometry.setAttribute('position',new THREE.Float32BufferAttribute(creekVertices,3));creekGeometry.setIndex(creekIndices);creekGeometry.computeVertexNormals();const creek=mesh(creekGeometry,new THREE.MeshStandardMaterial({color:'#3c7770',roughness:.28,metalness:.02,side:THREE.DoubleSide}),scene);creek.receiveShadow=false;creek.castShadow=false;
+      const fernMaterials=['#28583b','#397349','#58824a'].map(colour=>mat(colour));
+      for(let i=0;i<210;i++){const x=(worldRandom()-.5)*100,z=(worldRandom()-.5)*96;if(Math.abs(x)<6&&z>-12&&z<9)continue;const fern=new THREE.Group();fern.position.set(x,terrainHeightAt(x,z),z);fern.rotation.y=worldRandom()*Math.PI*2;scene.add(fern);for(let leaf=0;leaf<7;leaf++){const angle=leaf/7*Math.PI*2,len=.7+worldRandom()*.65;const blade=mesh(new THREE.ConeGeometry(.12,len,5),fernMaterials[leaf%3],fern,Math.cos(angle)*.34,len*.28,Math.sin(angle)*.34);blade.rotation.z=-Math.cos(angle)*.72;blade.rotation.x=Math.sin(angle)*.72;}}
+    }
+
     const creature=new THREE.Group();
     const fur=mat('#c88c42'),furLight=mat('#e0ad61'),furDark=mat('#80542e'),cream=mat('#f0d9a8'),noseMat=mat('#30251e',.45),eyeMat=mat('#171714',.25);
     const body=mesh(new THREE.SphereGeometry(.8,28,20),fur,creature,0,.92,0);body.scale.set(1.08,.88,1.28);
@@ -580,15 +596,16 @@ export default function App() {
     };
     type WildEntity={name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number;level:number;rarity:'Common'|'Uncommon'|'Rare';alpha:boolean;shiny:boolean;behaviour:EncounterBehaviour;encounter?:EncounterDefinition;nextWander:number;available:boolean};
     const wattlekitEncounter=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current).find(entry=>entry.species==='Wattlekit');
-    const wildEntities:WildEntity[]=[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0,level:3,rarity:'Common',alpha:false,shiny:false,behaviour:'curious',encounter:wattlekitEncounter,nextWander:4,available:true}];
+    const wildEntities:WildEntity[]=activeRegion==='Red Centre'?[{name:'Wattlekit',group:creature,marker:ring,target:new THREE.Vector3(1.1,0,-5.7),speed:.32,phase:0,level:3,rarity:'Common',alpha:false,shiny:false,behaviour:'curious',encounter:wattlekitEncounter,nextWander:4,available:true}]:[];
+    creature.visible=activeRegion==='Red Centre'&&!caughtRef.current;ring.visible=creature.visible;beacon.visible=creature.visible;beaconTop.visible=creature.visible;
     // Build a small, varied population from the active habitat and conditions.
     // Unique species keep the existing species-based Pokédex and capture flow intact.
-    const spawnPoints=[{x:-8,z:-10},{x:8,z:-13},{x:-11,z:5},{x:11,z:1}];
-    const chosen=new Set<string>(['Wattlekit']);
-    const initialPool=REGIONAL_ENCOUNTERS['Red Centre'].filter(entry=>entry.species!=='Wattlekit');
+    const spawnPoints=[{x:-9,z:-12},{x:9,z:-15},{x:-13,z:5},{x:13,z:3},{x:3,z:-31}];
+    const chosen=new Set<string>(activeRegion==='Red Centre'?['Wattlekit']:[]);
+    const initialPool=REGIONAL_ENCOUNTERS[activeRegion].filter(entry=>entry.species!=='Wattlekit');
     const candidates:EncounterDefinition[]=[];
     const remaining=[...initialPool];
-    while(remaining.length&&candidates.length<4){
+    while(remaining.length&&candidates.length<5){
       const total=remaining.reduce((sum,entry)=>sum+entry.weight,0);
       let roll=Math.random()*total;
       const selectedIndex=remaining.findIndex(entry=>{roll-=entry.weight;return roll<0;});
@@ -613,7 +630,7 @@ export default function App() {
       wildEntities.push({name:definition.species,group,marker,target:new THREE.Vector3(point.x+(Math.random()-.5)*2,0,point.z+(Math.random()-.5)*2),speed,phase:index*.9,level:variant.level,rarity:definition.rarity,alpha:variant.alpha,shiny:variant.shiny,behaviour:definition.behaviour,encounter:definition,nextWander:2+Math.random()*3,available:true});
     });
     wildRefs.current=wildEntities.map(entity=>({name:entity.name,group:entity.group,marker:entity.marker,level:entity.level,rarity:entity.rarity,alpha:entity.alpha,shiny:entity.shiny,...(entity.name==='Wattlekit'?{beacon,beaconTop}:{})}));
-    wildEntities.forEach(entity=>{const owned=team.includes(entity.name);entity.group.visible=!owned;entity.marker.visible=!owned;});
+    wildEntities.forEach(entity=>{entity.group.visible=true;entity.marker.visible=true;});
     caughtRef.current=team.includes('Wattlekit');
 
     // Stylised outback explorer: rounded proportions, layered soft shapes and a readable silhouette.
@@ -953,7 +970,7 @@ export default function App() {
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(cycle)*.014*gaitBlend+(falling?.035:0),8,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
       wildEntities.forEach((entity,index)=>{
-        const conditions=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current);
+        const conditions=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current);
         const available=conditions.some(entry=>entry.species===entity.name);
         entity.available=available;
         entity.group.visible=available;entity.marker.visible=available;
@@ -970,7 +987,7 @@ export default function App() {
         const idleBob=entity.behaviour==='burrow'?.012:entity.behaviour==='forage'?.025:.045;
         entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*idleBob;
         entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;
-        if(index===0){wanderElapsed+=dt;legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}
+        if(entity.name==='Wattlekit'){wanderElapsed+=dt;legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}
       });
       proximityElapsed+=dt;if(proximityElapsed>.2){proximityElapsed=0;let nearest:{name:string;distance:number}|null=null;for(const entity of wildEntities){if(!entity.group.visible)continue;const distance=player.position.distanceTo(entity.group.position);if(distance<4.8&&(!nearest||distance<nearest.distance))nearest={name:entity.name,distance};}setNearbySpecies(nearest?.name??'');}
       // Camera is deliberately aimed at the first creature on the opening view.
@@ -997,7 +1014,7 @@ export default function App() {
       renderer.domElement.removeEventListener('pointerup',pointerUp);renderer.domElement.removeEventListener('pointercancel',pointerUp);renderer.domElement.removeEventListener('lostpointercapture',pointerUp);renderer.domElement.removeEventListener('wheel',wheelZoom);
       wildRefs.current=[];composer.dispose();renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);
     };
-  },[]);
+  },[activeRegion]);
 
   const moveStick=(e:ReactPointerEvent<HTMLDivElement>)=>{
     e.preventDefault();
@@ -1018,10 +1035,10 @@ export default function App() {
   return <main className="game-shell">
     <div className="scene" ref={mount}/>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">✦</span><div><strong>AUSTRALIAN LEGENDS</strong><small>RED CENTRE · EXPEDITION</small></div></div>
-      <div className="topbar-right"><div className="region"><span className="live-dot"/> RED CENTRE <span>{gameHour>=6&&gameHour<18?'☀':'☾'} {String(gameHour).padStart(2,'0')}:00 · {weather.toUpperCase()}</span></div></div>
+      <div className="brand"><span className="brand-mark">✦</span><div><strong>AUSTRALIAN LEGENDS</strong><small>{activeRegion.toUpperCase()} · EXPEDITION</small></div></div>
+      <div className="topbar-right"><div className="region"><span className="live-dot"/> {activeRegion.toUpperCase()} <span>{gameHour>=6&&gameHour<18?'☀':'☾'} {String(gameHour).padStart(2,'0')}:00 · {weather.toUpperCase()}</span></div></div>
     </header>
-    <section className="field-objective"><span className="objective-mark">✦</span><div><small>FIELD TASK</small><strong>Discover the Red Centre</strong></div><span className="objective-count">{team.length}/{FIELD_SPECIES.length}</span></section>
+    <section className="field-objective"><span className="objective-mark">✦</span><div><small>FIELD TASK</small><strong>Explore the {activeRegion}</strong></div><span className="objective-count">{team.length}/{FIELD_SPECIES.length}</span></section>
     <button className="active-pokemon-chip" onClick={()=>{setCollectionTab('party');setPanel('party');}} aria-label="Open active Pokémon">
       <span className="active-mon-mark">✦</span><span className="active-mon-copy"><strong>{activeMember.name} <small>Lv. {activeMember.level}</small></strong><i><b style={{width:activePercent+'%'}}/></i></span><span className="active-mon-hp">{activeMember.hp}/{activeMember.maxHp}</span>
     </button>
@@ -1087,7 +1104,7 @@ export default function App() {
           {party.length>1&&<button className="party-storage-action" onClick={()=>moveToStorage(index)}>SEND TO PASTURE</button>}
         </article>;})}</div>):<div className="collection-list">{collection.filter(member=>!party.some(active=>active.id===member.id)).map(member=><article className="collection-card stored" key={member.id??member.name}><div className="collection-select"><span className="collection-mon-icon">{pokemonArtwork(member.name)?<img src={pokemonArtwork(member.name)!} alt="" loading="lazy"/>:member.name.slice(0,1)}</span><span className="collection-details"><strong>{member.name}</strong><small>Lv. {member.level} · {SPECIES_DATA[member.name]?.types.join(' / ')??'Original'}</small><small>{member.hp}/{member.maxHp} HP · {member.ability}</small><small className="known-moves">{member.moves.join(' · ')}</small></span></div><button className="storage-action add" disabled={party.length>=6} onClick={()=>addFromStorage(member)}>{party.length>=6?'PARTY FULL':'ADD TO PARTY'}</button></article>)}
         </div>}
-      </div>:<div className="map-content"><strong>RED CENTRE · CURRENT EXPEDITION</strong><p>You are exploring the first playable region. Tropical North, Outback, East Coast, Southern Australia, Great Barrier Reef and Tasmania are planned regions, but their explorable environments and travel routes have not been built yet.</p><strong>REGIONAL FIELD GUIDE</strong><p>Open the Pokédex to review the Australian regional species list. The map will gain travel destinations as each region is completed.</p></div>}
+      </div>:<div className="map-content"><strong>AUSTRALIAN FIELD MAP</strong><p>Current location: <b>{activeRegion}</b>. Your party, Pokédex, satchel and progress travel with you.</p><div className="region-destination"><div><span className="region-map-mark">✦</span><span><b>Red Centre</b><small>Red-earth ranges · Waterhole · Eucalypt woodland</small></span></div><button className={activeRegion==="Red Centre"?"current":""} disabled={activeRegion==="Red Centre"} onClick={()=>{setActiveRegion("Red Centre");setPanel(null);setNearbySpecies("");setMessage("Returned to the Red Centre. Your expedition continues.");}}>{activeRegion==="Red Centre"?"CURRENT":"TRAVEL"}</button></div><div className="region-destination"><div><span className="region-map-mark tropical-mark">✿</span><span><b>Tropical North</b><small>Rainforest creek · Dense canopy · Fern gullies</small></span></div><button className={activeRegion==="Tropical North"?"current":""} disabled={activeRegion==="Tropical North"} onClick={()=>{setActiveRegion("Tropical North");setPanel(null);setNearbySpecies("");setMessage("Arrived in the Tropical North. Explore the rainforest and creek.");}}>{activeRegion==="Tropical North"?"CURRENT":"TRAVEL"}</button></div><div className="region-destination locked"><div><span className="region-map-mark">⌁</span><span><b>Other regions</b><small>Outback · East Coast · Southern Australia · Great Barrier Reef · Tasmania</small></span></div><button disabled>COMING SOON</button></div><strong>REGIONAL FIELD GUIDE</strong><p>Wild Pokémon vary by region, habitat, time and weather. Tropical North encounters include Psyduck, Croagunk, Pelipper, Tropius and Wailmer.</p></div>}
     </div>}
   </main>;
 }
