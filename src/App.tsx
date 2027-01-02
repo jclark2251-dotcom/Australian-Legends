@@ -566,7 +566,7 @@ export default function App() {
       for(const rock of rockColliders){
         const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
         const rise=rock.topY-groundY;
-        if(distance<=rock.radius+1.05&&rise>.42&&rise<=2.15&&player.position.y<rock.topY-.2&&(!climbCandidate||distance<climbCandidate.distance)){
+        if(distance<=rock.radius+1.05&&rise>.65&&rise<=2.15&&player.position.y<rock.topY-.2&&(!climbCandidate||distance<climbCandidate.distance)){
           climbCandidate={...rock,distance};
         }
       }
@@ -624,7 +624,7 @@ export default function App() {
         const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
         if(distance>=rock.radius)continue;
         const rise=rock.topY-groundY;
-        if(rise<=.42&&player.position.y<=rock.topY+.55){
+        if(rise<=.65&&player.position.y<=rock.topY+.55){
           groundY=Math.max(groundY,rock.topY);
         }else if(player.position.y>=rock.topY-.2){
           groundY=Math.max(groundY,rock.topY);
