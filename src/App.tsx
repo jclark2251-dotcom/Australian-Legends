@@ -666,7 +666,7 @@ export default function App() {
       const group=makeWildModel(definition.species);
       group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
       const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:definition.species==='Tropius'?1.28:definition.species==='Wailmer'?1.3:definition.species==='Pelipper'?1.08:1;
-      group.scale.setScalar(baseScale*(alpha?1.28:1));
+      group.scale.setScalar(baseScale*(alpha?1.28:1));group.userData.baseScaleY=group.scale.y;
       scene.add(group);
       const marker=mesh(new THREE.TorusGeometry(definition.species==='Kangaskhan'?1.55:1.25,.04,8,48),new THREE.MeshBasicMaterial({color:shiny?'#5ee7ff':alpha?'#ff744f':definition.species==='Cacnea'?'#a7d58a':'#ffe29a'}),scene,point.x,.08,point.z);
       marker.rotation.x=-Math.PI/2;
@@ -1071,7 +1071,7 @@ export default function App() {
         entity.group.position.y=entityGround+Math.abs(stride)*idleBob;
         entity.group.rotation.z=THREE.MathUtils.damp(entity.group.rotation.z,moving?Math.sin(elapsed*7+entity.phase)*.045:Math.sin(elapsed*1.2+entity.phase)*.018,5,dt);
         const breath=1+Math.sin(elapsed*2.4+entity.phase)*.012;
-        entity.group.scale.y=THREE.MathUtils.damp(entity.group.scale.y,breath*(moving?1+Math.abs(stride)*.018:1),5,dt);
+        entity.group.scale.y=THREE.MathUtils.damp(entity.group.scale.y,(entity.group.userData.baseScaleY??1)*breath*(moving?1+Math.abs(stride)*.018:1),5,dt);
         entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;
         if(entity.name==='Wattlekit'){wanderElapsed+=dt;legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*(entity.group.position.distanceTo(player.position)<8?6:3)+i*Math.PI/2)*.11);head.rotation.x=Math.sin(elapsed*1.7)*.035;head.rotation.y=Math.sin(elapsed*.8)*.045;tail.rotation.x=Math.sin(elapsed*2.1)*.12;body.scale.y=.88+Math.sin(elapsed*2.4)*.018;beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}
       });
