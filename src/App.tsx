@@ -106,7 +106,7 @@ export default function App() {
     const host=mount.current;
     const scene=new THREE.Scene();
     scene.background=new THREE.Color('#a9c5c3');
-    scene.fog=new THREE.FogExp2('#a9c5c3',0.0085);
+    scene.fog=new THREE.FogExp2('#a9c5c3',0.0085);const worldFog=scene.fog as THREE.FogExp2;
     // A procedural inland sky adds a natural horizon gradient, high thin cloud and warm sun haze.
     const skyMaterial=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uTime:{value:0},uNight:{value:0}},vertexShader:'varying vec3 vDirection;void main(){vDirection=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform float uTime;uniform float uNight;varying vec3 vDirection;
       float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -680,7 +680,7 @@ export default function App() {
     const animate=()=>{
       if(!active)return;
       requestAnimationFrame(animate);
-      const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;hazeUniforms.uTime.value=elapsed;skyMaterial.uniforms.uTime.value=elapsed;const hour=worldClockRef.current;const nightTarget=hour<5||hour>=20?1:hour>=6&&hour<18?0:.5;const nightValue=nightTarget;skyMaterial.uniforms.uNight.value=THREE.MathUtils.damp(skyMaterial.uniforms.uNight.value,nightValue,1.8,dt);const weatherNow=weatherRef.current;const weatherDim=weatherNow==='Rain'?.62:weatherNow==='Overcast'?.78:weatherNow==='Dust'?.82:1;sun.intensity=THREE.MathUtils.damp(sun.intensity,(nightTarget?.22:3.1)*weatherDim,1.5,dt);fill.intensity=THREE.MathUtils.damp(fill.intensity,nightTarget?.24:.88,1.5,dt);scene.fog.density=THREE.MathUtils.damp(scene.fog.density,weatherNow==='Rain'?.014:weatherNow==='Dust'?.012:nightTarget?.011:.0085,1.2,dt);(waterOverlay.material as THREE.ShaderMaterial).uniforms.uTime.value=elapsed;
+      const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;hazeUniforms.uTime.value=elapsed;skyMaterial.uniforms.uTime.value=elapsed;const hour=worldClockRef.current;const nightTarget=hour<5||hour>=20?1:hour>=6&&hour<18?0:.5;const nightValue=nightTarget;skyMaterial.uniforms.uNight.value=THREE.MathUtils.damp(skyMaterial.uniforms.uNight.value,nightValue,1.8,dt);const weatherNow=weatherRef.current;const weatherDim=weatherNow==='Rain'?.62:weatherNow==='Overcast'?.78:weatherNow==='Dust'?.82:1;sun.intensity=THREE.MathUtils.damp(sun.intensity,(nightTarget?.22:3.1)*weatherDim,1.5,dt);fill.intensity=THREE.MathUtils.damp(fill.intensity,nightTarget?.24:.88,1.5,dt);worldFog.density=THREE.MathUtils.damp(worldFog.density,weatherNow==='Rain'?.014:weatherNow==='Dust'?.012:nightTarget?.011:.0085,1.2,dt);(waterOverlay.material as THREE.ShaderMaterial).uniforms.uTime.value=elapsed;
       swayingTrees.forEach(({group,phase,strength})=>{group.rotation.z=Math.sin(elapsed*.48+phase)*strength;group.rotation.x=Math.cos(elapsed*.37+phase)*strength*.55;});
       const keyboardX=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
       const keyboardY=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0);
