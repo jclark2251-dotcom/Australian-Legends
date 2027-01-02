@@ -465,7 +465,7 @@ export default function App() {
     const keyDown=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase());if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();};
     const keyUp=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp);
-    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,jumpBuffer=0,coyoteTime=0,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0,climbPromptElapsed=0;
+    let cameraYaw=0,cameraPitch=.58,cameraDistance=8.4,pinchStartDistance=0,pinchStartCameraDistance=8.4,jumpVelocity=0,jumpBuffer=0,coyoteTime=0,landingPulse=0,wasAirborne=false,elapsed=0,active=true,dragX:number|null=null,dragY:number|null=null,dragPointer:number|null=null,proximityElapsed=0,wanderElapsed=0,climbPromptElapsed=0;
     let climbState:{fromX:number;fromZ:number;fromY:number;toX:number;toZ:number;toY:number;progress:number}|null=null;
     let climbPromptVisible=false;
     const activePointers=new Map<number,{x:number;y:number}>();
@@ -691,6 +691,10 @@ export default function App() {
       player.position.y=Math.max(groundY,player.position.y+jumpVelocity*dt);
       if(player.position.y<=groundY+.001&&jumpVelocity<0)jumpVelocity=0;
       const airborne=player.position.y>groundY+.08;
+      if(wasAirborne&&!airborne&&jumpVelocity<=0)landingPulse=.18;
+      landingPulse=Math.max(0,landingPulse-dt);
+      wasAirborne=airborne;
+      const landingSquash=THREE.MathUtils.clamp(landingPulse/.18,0,1);
       const jumpBlend=airborne?THREE.MathUtils.clamp(Math.abs(jumpVelocity)/6.2,0,1):0;
       const moveAmount=THREE.MathUtils.clamp(horizontalSpeed/topSpeed,0,1);
       const gaitTarget=THREE.MathUtils.clamp(moveAmount*1.18,0,1);
@@ -711,11 +715,13 @@ export default function App() {
           arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,runPose-jumpBlend*.48,14,dt);
           arm.rotation.z=THREE.MathUtils.damp(arm.rotation.z,0,12,dt);
         });
-        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
+        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045+landingSquash*.12,12,dt);
       }
       const footfall=Math.abs(Math.sin(gaitPhase*2.0))*gaitBlend;
       const bodyBob=footfall*(sprintingNow ? .055 : .032);
-      torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.12,12,dt);
+      torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.12-landingSquash*.13,16,dt);
+      torso.scale.x=THREE.MathUtils.damp(torso.scale.x,1+landingSquash*.055,16,dt);
+      torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.055,16,dt);
       if(!climbState)torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(gaitPhase*2)*.018*gaitBlend,10,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
