@@ -641,7 +641,7 @@ export default function App() {
         const tryAxis=(x:number,z:number)=>{
           for(const rock of rockColliders){
             const distance=rockFootprintDistance(x,z,rock);
-            if(distance>=rock.radius)continue;
+            if(distance>=1)continue;
             const rise=rock.topY-groundY;
             const alreadyAbove=player.position.y>=rock.topY-.2;
             if(rise>.9&&!alreadyAbove)return false;
@@ -655,16 +655,17 @@ export default function App() {
         else{
           // If numerical overlap leaves the player inside a rock, push them to
           // the nearest safe edge rather than leaving them trapped in the mesh.
-          let nearest:{x:number;z:number;distance:number;radius:number}|null=null;
+          let nearest:{x:number;z:number;distance:number;rx:number;rz:number;angle:number}|null=null;
           for(const rock of rockColliders){
             const distance=rockFootprintDistance(player.position.x,player.position.z,rock);
-            if(distance<1&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,radius:rock.radius};
+            if(distance<1&&(!nearest||distance<nearest.distance))nearest={x:rock.x,z:rock.z,distance,rx:rock.rx,rz:rock.rz,angle:rock.angle};
           }
           if(nearest){
-            const dx=player.position.x-nearest.x,dz=player.position.z-nearest.z;
-            const length=Math.max(.001,Math.hypot(dx,dz));
-            player.position.x=nearest.x+dx/length*(nearest.radius+.12);
-            player.position.z=nearest.z+dz/length*(nearest.radius+.12);
+            const dx=player.position.x-nearest.x,dz=player.position.z-nearest.z,c=Math.cos(nearest.angle),sn=Math.sin(nearest.angle);
+            const lx=dx*c-dz*sn,lz=dx*sn+dz*c,length=Math.max(.001,Math.hypot(lx/nearest.rx,lz/nearest.rz));
+            const safeX=(lx/length/nearest.rx)*(nearest.rx+.14),safeZ=(lz/length/nearest.rz)*(nearest.rz+.14);
+            player.position.x=nearest.x+safeX*c+safeZ*sn;
+            player.position.z=nearest.z-safeX*sn+safeZ*c;
           }else{player.position.x=previousX;player.position.z=previousZ;}
           velocity.x=0;velocity.z=0;
         }
