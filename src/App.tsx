@@ -662,7 +662,7 @@ export default function App() {
       const alpha=Math.random()<(definition.alphaChance??.045);
       const shiny=Math.random()<1/1024;
       const variant={...definition,level,alpha,shiny};
-      const point=spawnPoints[index%spawnPoints.length];
+      const point=definition.species==='Wailmer'?{x:waterX,z:waterZ}:spawnPoints[index%spawnPoints.length];
       const group=makeWildModel(definition.species);
       group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
       const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:definition.species==='Tropius'?1.28:definition.species==='Wailmer'?1.3:definition.species==='Pelipper'?1.08:1;
@@ -1020,9 +1020,9 @@ export default function App() {
         entity.group.visible=available;entity.marker.visible=available;
         if(!available)return;
         if(elapsed>=entity.nextWander){
-          const radius=entity.behaviour==='curious'?1.4:entity.behaviour==='burrow'?2.2:entity.behaviour==='forage'?3.2:entity.behaviour==='patrol'?5.5:8;
+          const radius=entity.name==='Wailmer'?2:entity.behaviour==='curious'?1.4:entity.behaviour==='burrow'?2.2:entity.behaviour==='forage'?3.2:entity.behaviour==='patrol'?5.5:8;
           const interval=entity.behaviour==='burrow'?5+Math.random()*4:entity.behaviour==='forage'?3.5+Math.random()*3:2.5+Math.random()*3.5;
-          entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*radius*2,-27,27),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*radius*2,-40,20));
+          entity.target.set(entity.name==='Wailmer'?waterX+(Math.random()-.5)*radius*2:THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*radius*2,-27,27),0,entity.name==='Wailmer'?waterZ+(Math.random()-.5)*radius*2:THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*radius*2,-40,20));
           entity.nextWander=elapsed+interval;
         }
         const direction=entity.target.clone().sub(entity.group.position);direction.y=0;
