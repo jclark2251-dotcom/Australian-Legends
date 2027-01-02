@@ -683,7 +683,7 @@ export default function App() {
     const initialPool=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current).filter(entry=>entry.species!=='Wattlekit');
     const candidates:EncounterDefinition[]=[];
     const remaining=[...initialPool];
-    while(remaining.length&&candidates.length<5){
+    while(remaining.length&&candidates.length<(activeRegion==='Red Centre'?5:6)){
       const total=remaining.reduce((sum,entry)=>sum+entry.weight,0);
       let roll=Math.random()*total;
       const selectedIndex=remaining.findIndex(entry=>{roll-=entry.weight;return roll<0;});
