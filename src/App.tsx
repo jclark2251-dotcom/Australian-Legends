@@ -8,7 +8,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
-import { getAvailableEncounters, rollEncounter, type EncounterBehaviour, type EncounterDefinition } from './data/encounters';
+import { getAvailableEncounters, REGIONAL_ENCOUNTERS, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather } from './data/encounters';
 import { createPartyMember, ensureIndividualData, calculateStats, calculateCaptureChance, MOVE_DATA, SPECIES_DATA, experienceProgress, type PartyMember, type StatusCondition, type CaptureBall, CAPTURE_BALLS } from './data/pokemon';
 
 type Panel = 'dex' | 'bag' | 'map' | 'party' | null;
@@ -66,7 +66,7 @@ export default function App() {
   const [ballInventory,setBallInventory]=useState<Record<CaptureBall,number>>(()=>({ 'Poke Ball':Number(window.localStorage.getItem('al-ball-poke')||5),'Great Ball':Number(window.localStorage.getItem('al-ball-great')||2),'Ultra Ball':Number(window.localStorage.getItem('al-ball-ultra')||1),'Dusk Ball':Number(window.localStorage.getItem('al-ball-dusk')||2) }));
   const [selectedBall,setSelectedBall]=useState<CaptureBall>('Poke Ball');
   const [gameHour,setGameHour]=useState(()=>Number(window.localStorage.getItem('al-game-hour')||9));
-  const [weather,setWeather]=useState(()=>window.localStorage.getItem('al-weather')||'Clear');
+  const [weather,setWeather]=useState<EncounterWeather>(()=>{const saved=window.localStorage.getItem('al-weather');return saved==='Overcast'||saved==='Rain'||saved==='Dust'?saved:'Clear';});
   const [berries,setBerries]=useState(()=>Number(window.localStorage.getItem('al-berries')||3));
   const [revives,setRevives]=useState(()=>Number(window.localStorage.getItem('al-revives')||1));
   const [antidotes,setAntidotes]=useState(()=>Number(window.localStorage.getItem('al-antidotes')||2));
@@ -92,7 +92,7 @@ export default function App() {
 
   useEffect(()=>{worldClockRef.current=gameHour;weatherRef.current=weather;},[gameHour,weather]);
 
-  useEffect(()=>{const timer=window.setInterval(()=>{setGameHour(hour=>(hour+1)%24);},90000);const weatherTimer=window.setInterval(()=>{setWeather(current=>{const options=['Clear','Overcast','Rain','Dust'];return options[(options.indexOf(current)+1+Math.floor(Math.random()*2))%options.length];});},240000);return()=>{window.clearInterval(timer);window.clearInterval(weatherTimer);};},[]);
+  useEffect(()=>{const timer=window.setInterval(()=>{setGameHour(hour=>(hour+1)%24);},90000);const weatherTimer=window.setInterval(()=>{setWeather(current=>{const options:EncounterWeather[]=['Clear','Overcast','Rain','Dust'];return options[(options.indexOf(current)+1+Math.floor(Math.random()*2))%options.length];});},240000);return()=>{window.clearInterval(timer);window.clearInterval(weatherTimer);};},[]);
 
   useEffect(()=>{
     ownedSpeciesRef.current=team;
@@ -583,12 +583,18 @@ export default function App() {
     // Unique species keep the existing species-based Pokédex and capture flow intact.
     const spawnPoints=[{x:-8,z:-10},{x:8,z:-13},{x:-11,z:5},{x:11,z:1}];
     const chosen=new Set<string>(['Wattlekit']);
-    const initialPool=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current).filter(entry=>entry.species!=='Wattlekit');
-    const candidates=[...initialPool].sort((a,b)=>(Math.random()*b.weight)-(Math.random()*a.weight)).slice(0,4);
+    const initialPool=REGIONAL_ENCOUNTERS['Red Centre'].filter(entry=>entry.species!=='Wattlekit');
+    const candidates:EncounterDefinition[]=[];
+    const remaining=[...initialPool];
+    while(remaining.length&&candidates.length<4){
+      const total=remaining.reduce((sum,entry)=>sum+entry.weight,0);
+      let roll=Math.random()*total;
+      const selectedIndex=remaining.findIndex(entry=>{roll-=entry.weight;return roll<0;});
+      candidates.push(remaining.splice(selectedIndex<0?remaining.length-1:selectedIndex,1)[0]);
+    }
     candidates.forEach((definition,index)=>{
       if(chosen.has(definition.species))return;
       chosen.add(definition.species);
-      const rolled=rollEncounter('Red Centre',worldClockRef.current,weatherRef.current);
       const level=definition.minLevel+Math.floor(Math.random()*(definition.maxLevel-definition.minLevel+1));
       const alpha=Math.random()<(definition.alphaChance??.045);
       const shiny=Math.random()<1/1024;
