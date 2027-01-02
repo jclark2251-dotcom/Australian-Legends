@@ -5,6 +5,8 @@ type CreatureEntity = { name: string; group: THREE.Group };
 type CreatureAssetEntry = {
   src: string;
   scale?: number;
+  heightMeters?: number;
+  heightVariation?: number;
   yOffset?: number;
   groundToFloor?: boolean;
   animationProfile?: 'quadruped' | 'static';
@@ -41,6 +43,17 @@ function configureModel(gltf: GLTF, entry: CreatureAssetEntry) {
   const scale = Number.isFinite(entry.scale) && (entry.scale ?? 0) > 0 ? entry.scale! : 1;
   model.scale.setScalar(scale);
   model.position.y = Number.isFinite(entry.yOffset) ? entry.yOffset! : 0;
+  // Match the imported mesh's measured height to its Pokédex height.
+  // GLB exporters use inconsistent unit scales, so never assume the file is in metres.
+  if (Number.isFinite(entry.heightMeters) && (entry.heightMeters ?? 0) > 0) {
+    const bounds = new THREE.Box3().setFromObject(model);
+    const dimensions = bounds.getSize(new THREE.Vector3());
+    if (!bounds.isEmpty() && Number.isFinite(dimensions.y) && dimensions.y > 0.0001) {
+      const variation = THREE.MathUtils.clamp(entry.heightVariation ?? 0, 0, 0.12);
+      const individualSize = 1 + (Math.random() * 2 - 1) * variation;
+      model.scale.multiplyScalar((entry.heightMeters! * individualSize) / dimensions.y);
+    }
+  }
   if (entry.groundToFloor) {
     const bounds = new THREE.Box3().setFromObject(model);
     if (!bounds.isEmpty() && Number.isFinite(bounds.min.y)) model.position.y -= bounds.min.y;
