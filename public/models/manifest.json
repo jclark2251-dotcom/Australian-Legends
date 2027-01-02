@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "models": {
+    "creatures": {},
+    "characters": {},
+    "environment": {}
+  },
+  "notes": "Add original, optimised GLB assets here when available. Procedural Three.js models remain the runtime fallback until a model is integrated and tested."
+}
