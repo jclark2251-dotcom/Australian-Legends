@@ -10,11 +10,15 @@
       "Cyndaquil": {
         "src": "/models/creatures/cyndaquil_pokemon.glb",
         "groundToFloor": true,
+        "heightMeters": 0.5,
+        "heightVariation": 0.04,
         "animationProfile": "static"
       },
       "Sandslash": {
         "src": "/models/creatures/sandslash.glb",
         "groundToFloor": true,
+        "heightMeters": 1.0,
+        "heightVariation": 0.04,
         "animationProfile": "quadruped"
       }
     },
@@ -23,7 +27,9 @@
   },
   "entrySchema": {
     "src": "Absolute public path under /models/, ending in .glb",
-    "scale": "Optional positive uniform scale multiplier",
+    "scale": "Optional positive uniform scale multiplier applied before Pokédex height fitting",
+    "heightMeters": "Optional target in-world height in metres, matched against measured GLB bounds",
+    "heightVariation": "Optional per-individual proportional size variation, capped at 0.12",
     "yOffset": "Optional vertical offset in model units",
     "animations": {
       "idle": "Optional exact animation clip name",
