@@ -473,6 +473,8 @@ export default function App() {
     // proportions and signature features rather than recolouring the Wattlekit model.
     const makeWildModel=(name:string)=>{
       const g=new THREE.Group();
+      g.userData.species=name;
+      g.userData.motionPhase=Math.random()*Math.PI*2;
       const material=(c:string,rough=.86)=>mat(c,rough);
       const sphere=(p:THREE.Object3D,c:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,segments=20)=>{
         const m=mesh(new THREE.SphereGeometry(1,segments,16),material(c),p,x,y,z);m.scale.set(sx,sy,sz);return m;
@@ -664,6 +666,7 @@ export default function App() {
       const variant={...definition,level,alpha,shiny};
       const point=definition.species==='Wailmer'?{x:waterX,z:waterZ}:spawnPoints[index%spawnPoints.length];
       const group=makeWildModel(definition.species);
+      group.traverse(object=>{if(object instanceof THREE.Mesh){object.castShadow=true;object.receiveShadow=true;const material=object.material;if(material instanceof THREE.MeshStandardMaterial){material.roughness=Math.max(.68,material.roughness);material.envMapIntensity=.45;}}});
       group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
       const baseScale=definition.species==='Kangaskhan'?1.12:definition.species==='Trapinch'?.88:definition.species==='Tropius'?1.28:definition.species==='Wailmer'?1.3:definition.species==='Pelipper'?1.08:1;
       group.scale.setScalar(baseScale*(alpha?1.28:1));group.userData.baseScaleY=group.scale.y;
@@ -724,6 +727,20 @@ export default function App() {
     const brim=mesh(new THREE.CylinderGeometry(.48,.5,.075,40),hatMat,headGroup,0,.285,-.005);brim.scale.set(1.08,1,.9);
     const crown=mesh(new THREE.CapsuleGeometry(.245,.18,6,16),hatMat,headGroup,0,.46,-.015);crown.scale.set(1,.92,.9);
     const hatBand=mesh(new THREE.TorusGeometry(.25,.025,8,28),mat('#79543a'),headGroup,0,.405,0);hatBand.scale.set(1,.9,.9);
+    // Small functional details give the explorer a more believable field-research silhouette.
+    const hatStitch=mesh(new THREE.TorusGeometry(.445,.008,5,40),mat('#ead3a4'),headGroup,0,.25,-.005);hatStitch.scale.set(1.08,1,.9);
+    const hatVent=mesh(new THREE.SphereGeometry(.018,8,8),mat('#634b35'),headGroup,-.12,.48,-.205);
+    const packBedroll=mesh(new THREE.CylinderGeometry(.105,.105,.57,14),mat('#b8a17c'),player,0,1.51,-.49);packBedroll.rotation.z=Math.PI/2;
+    const bedrollStrap=mesh(new THREE.TorusGeometry(.11,.018,6,18),mat('#594331'),player,-.17,1.51,-.49);bedrollStrap.rotation.y=Math.PI/2;
+    const bedrollStrap2=mesh(new THREE.TorusGeometry(.11,.018,6,18),mat('#594331'),player,.17,1.51,-.49);bedrollStrap2.rotation.y=Math.PI/2;
+    const belt=mesh(new THREE.CylinderGeometry(.285,.285,.075,24),mat('#4b4030'),player,0,.84,0);belt.scale.set(1,.7,.82);
+    const buckle=mesh(new THREE.BoxGeometry(.105,.09,.035),mat('#c5a45e',.42,.35),player,0,.84,.275);
+    const pouch=mesh(new THREE.BoxGeometry(.15,.19,.105),mat('#805239'),player,.29,.86,.11);pouch.rotation.z=-.12;
+    const pouchFlap=mesh(new THREE.BoxGeometry(.16,.055,.115),mat('#bd8654'),player,.29,.965,.11);
+    const bottle=mesh(new THREE.CylinderGeometry(.055,.065,.31,12),mat('#557b75',.3),player,-.31,1.12,-.12);bottle.rotation.z=-.12;
+    const bottleCap=mesh(new THREE.CylinderGeometry(.04,.04,.045,10),mat('#d4bd82'),player,-.31,1.3,-.12);
+    const bottleLoop=mesh(new THREE.TorusGeometry(.075,.012,5,16),mat('#c8b38b'),player,-.31,1.2,-.12);bottleLoop.rotation.x=Math.PI/2;
+    const kneePads=[-.19,.19].map(x=>mesh(new THREE.SphereGeometry(.13,14,10),mat('#88785e'),player,x,.43,.13)).forEach(p=>p.scale.set(1,.58,.38));
     // Soft, rounded field pack with curved side straps and a front utility pocket.
     const backpack=mesh(new THREE.CapsuleGeometry(.245,.42,6,14),pack,player,0,1.22,-.32);backpack.scale.set(1.08,1,.72);
     const packPocket=mesh(new THREE.CapsuleGeometry(.16,.12,5,12),mat('#a66c43'),player,0,1.12,-.535);packPocket.scale.set(1,.8,.55);
