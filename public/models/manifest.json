@@ -17,7 +17,14 @@
       "Sandslash": {
         "src": "/models/creatures/sandslash.glb",
         "groundToFloor": true,
-        "heightMeters": 1.0,
+        "heightMeters": 1,
+        "heightVariation": 0.04,
+        "animationProfile": "biped"
+      },
+      "Sandshrew": {
+        "src": "/models/creatures/sandshrew.glb",
+        "groundToFloor": true,
+        "heightMeters": 0.6,
         "heightVariation": 0.04,
         "animationProfile": "biped"
       }
@@ -43,6 +50,6 @@
     "Creature entries are keyed by the exact in-game species name.",
     "The runtime loader keeps the procedural species model visible if an asset is absent or fails to load.",
     "GLB assets should include a sensible ground origin and named Idle, Walk and Run clips where available.",
-    "Sandshrew and Sandslash use their embedded skeleton joints for procedural locomotion when no animation clips are present."
+    "Sandshrew and Sandslash use their embedded skeleton joints for procedural locomotion when no baked animation clips are present."
   ]
 }
