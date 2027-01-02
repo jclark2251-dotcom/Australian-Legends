@@ -692,6 +692,13 @@ export default function App() {
     moteGeometry.setAttribute('position',new THREE.BufferAttribute(motePositions,3));
     const moteMaterial=new THREE.PointsMaterial({color:tropical?'#c8e6a0':'#f3d29a',size:tropical?.095:.075,transparent:true,opacity:tropical?.48:.34,depthWrite:false,sizeAttenuation:true});
     const ambientMotes=new THREE.Points(moteGeometry,moteMaterial);ambientMotes.frustumCulled=false;scene.add(ambientMotes);
+    // Rain is rendered as a compact local particle field, avoiding expensive full-screen effects.
+    const rainCount=220;
+    const rainPositions=new Float32Array(rainCount*3);
+    for(let i=0;i<rainCount;i++){rainPositions[i*3]=(worldRandom()-.5)*28;rainPositions[i*3+1]=worldRandom()*15;rainPositions[i*3+2]=(worldRandom()-.5)*28;}
+    const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+    const rainMaterial=new THREE.PointsMaterial({color:'#c5dce2',size:.055,transparent:true,opacity:0,depthWrite:false,sizeAttenuation:true});
+    const rainParticles=new THREE.Points(rainGeometry,rainMaterial);rainParticles.frustumCulled=false;scene.add(rainParticles);
     caughtRef.current=team.includes('Wattlekit');
 
     // Stylised outback explorer: rounded proportions, layered soft shapes and a readable silhouette.
@@ -1042,6 +1049,14 @@ export default function App() {
         moteAttribute.setXYZ(i,x,y,z);
       }
       moteAttribute.needsUpdate=true;
+      rainMaterial.opacity=weatherNow==='Rain'?.34:0;
+      const rainAttribute=rainGeometry.attributes.position as THREE.BufferAttribute;
+      for(let i=0;i<rainCount;i++){
+        let x=rainAttribute.getX(i),y=rainAttribute.getY(i)-dt*13.5,z=rainAttribute.getZ(i);
+        if(y<0){y=11+worldRandom()*4;x=(worldRandom()-.5)*28;z=(worldRandom()-.5)*28;}
+        rainAttribute.setXYZ(i,player.position.x+x,y,player.position.z+z);
+      }
+      rainAttribute.needsUpdate=true;
       wildEntities.forEach((entity,index)=>{
         const conditions=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current);
         const available=conditions.some(entry=>entry.species===entity.name);
