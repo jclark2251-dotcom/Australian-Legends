@@ -3,7 +3,8 @@
   "models": {
     "creatures": {
       "Wattlekit": {
-        "src": "/models/creatures/From-your-photo.glb"
+        "src": "/models/creatures/From-your-photo.glb",
+        "groundToFloor": true
       }
     },
     "characters": {},
