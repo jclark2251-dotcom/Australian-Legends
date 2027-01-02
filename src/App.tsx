@@ -580,24 +580,45 @@ export default function App() {
           setMessage('You need more stamina to climb.');
         }
       }
+      const climbingNow=!!climbState;
       if(climbState){
-        climbState.progress=Math.min(1,climbState.progress+dt/.78);
+        climbState.progress=Math.min(1,climbState.progress+dt/.92);
         const t=climbState.progress,eased=t*t*(3-2*t);
         player.position.x=THREE.MathUtils.lerp(climbState.fromX,climbState.toX,eased);
         player.position.z=THREE.MathUtils.lerp(climbState.fromZ,climbState.toZ,eased);
-        groundY=THREE.MathUtils.lerp(terrainHeightAt(climbState.fromX,climbState.fromZ),climbState.toY,eased);
+        const startY=terrainHeightAt(climbState.fromX,climbState.fromZ);
+        const baseY=THREE.MathUtils.lerp(startY,climbState.toY,eased);
+        // A compact upward arc gives the mantle a lift over the lip instead of
+        // sliding the character straight through the rock face.
+        const mantleArc=Math.sin(Math.PI*t)*.42;
+        groundY=baseY+mantleArc;
         player.position.y=groundY;jumpVelocity=0;velocity.set(0,0,0);
-        if(t>=1){climbState=null;setNearbyClimb(false);climbPromptVisible=false;setMessage('You reached the top.');}
+        const reach=Math.sin(Math.min(1,t*1.55)*Math.PI*.5);
+        (player.userData.arms as THREE.Group[]).forEach((arm,i)=>{
+          const side=i===0?-1:1;
+          arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,-1.05*reach,13,dt);
+          arm.rotation.z=THREE.MathUtils.damp(arm.rotation.z,side*.2,13,dt);
+        });
+        (player.userData.legs as THREE.Group[]).forEach((leg,i)=>{
+          leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,(i===0?-.52:.34)*Math.sin(Math.PI*t),12,dt);
+        });
+        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.24*Math.sin(Math.PI*t),10,dt);
+        if(t>=1){
+          climbState=null;setNearbyClimb(false);climbPromptVisible=false;
+          player.position.y=climbState?.toY??groundY;
+          setMessage('You reached the top.');
+        }
       }
-      // Low rock lips are walkable; higher faces block movement unless jumped or mantled.
+      // Low rock lips are walkable. Once the explorer is on a rock top, keep
+      // that surface as the ground so the character can stand and move there.
       let blockedByRock=false;
-      if(!climbState)for(const rock of rockColliders){
+      if(!climbingNow)for(const rock of rockColliders){
         const dx=player.position.x-rock.x,dz=player.position.z-rock.z,distance=Math.hypot(dx,dz);
         if(distance>=rock.radius)continue;
         const rise=rock.topY-groundY;
         if(rise<=.42&&player.position.y<=rock.topY+.55){
           groundY=Math.max(groundY,rock.topY);
-        }else if(player.position.y>rock.topY+.12){
+        }else if(player.position.y>=rock.topY-.2){
           groundY=Math.max(groundY,rock.topY);
         }else{
           blockedByRock=true;
@@ -610,7 +631,8 @@ export default function App() {
       }
       const grounded=player.position.y<=groundY+.055&&jumpVelocity<=0;
       coyoteTime=grounded ? .13 : Math.max(0,coyoteTime-dt);
-      if(controls.current.jump)jumpBuffer=.16;
+      if(climbingNow){jumpBuffer=0;controls.current.jump=false;}
+      else if(controls.current.jump)jumpBuffer=.16;
       else jumpBuffer=Math.max(0,jumpBuffer-dt);
       controls.current.jump=false;
       // Small input buffer and coyote window make mobile taps reliable near take-off/landing.
@@ -639,18 +661,22 @@ export default function App() {
       const gaitPhase=player.userData.gaitPhase as number;
       const stride=Math.sin(gaitPhase*2.0)*.52*gaitBlend;
       const counterStride=Math.sin(gaitPhase*2.0+Math.PI)*.52*gaitBlend;
-      (player.userData.legs as THREE.Group[]).forEach((leg,i)=>{
-        const walkPose=i===0?stride:counterStride;
-        leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,walkPose-jumpBlend*.24,16,dt);
-      });
-      (player.userData.arms as THREE.Group[]).forEach((arm,i)=>{
-        const runPose=i===0?counterStride*.78:stride*.78;
-        arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,runPose-jumpBlend*.48,14,dt);
-      });
+      if(!climbState){
+        (player.userData.legs as THREE.Group[]).forEach((leg,i)=>{
+          const walkPose=i===0?stride:counterStride;
+          leg.rotation.x=THREE.MathUtils.damp(leg.rotation.x,walkPose-jumpBlend*.24,16,dt);
+        });
+        (player.userData.arms as THREE.Group[]).forEach((arm,i)=>{
+          const runPose=i===0?counterStride*.78:stride*.78;
+          arm.rotation.x=THREE.MathUtils.damp(arm.rotation.x,runPose-jumpBlend*.48,14,dt);
+          arm.rotation.z=THREE.MathUtils.damp(arm.rotation.z,0,12,dt);
+        });
+        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
+      }
       const footfall=Math.abs(Math.sin(gaitPhase*2.0))*gaitBlend;
       const bodyBob=footfall*(sprintingNow ? .055 : .032);
       torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.12,12,dt);
-      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
+      if(!climbState)torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-gaitBlend*(sprintingNow ? .075 : .035)-jumpBlend*.045,9,dt);
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(gaitPhase*2)*.018*gaitBlend,10,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
       wildEntities.forEach((entity,index)=>{if(!entity.group.visible)return;if(index===0){wanderElapsed+=dt;if(wanderElapsed>4){wanderElapsed=0;entity.target.set((Math.random()-.5)*2.4,0,-5.7+(Math.random()-.5)*1.4);}}else if(Math.random()<dt*.22)entity.target.set(THREE.MathUtils.clamp(entity.group.position.x+(Math.random()-.5)*7,-25,25),0,THREE.MathUtils.clamp(entity.group.position.z+(Math.random()-.5)*7,-38,18));const direction=entity.target.clone().sub(entity.group.position);direction.y=0;if(direction.length()>.2){direction.normalize();entity.group.position.addScaledVector(direction,dt*entity.speed);entity.group.rotation.y=Math.atan2(direction.x,direction.z);}const entityGround=terrainHeightAt(entity.group.position.x,entity.group.position.z);entity.group.position.y=entityGround+Math.sin(elapsed*2+entity.phase)*.045;entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;if(index===0){legs.forEach((leg,i)=>leg.rotation.x=Math.sin(elapsed*3+i*Math.PI/2)*.07);beacon.position.x=entity.group.position.x;beacon.position.y=entityGround+3.05;beacon.position.z=entity.group.position.z;beaconTop.position.x=entity.group.position.x;beaconTop.position.y=entityGround+4.55;beaconTop.position.z=entity.group.position.z;}});
