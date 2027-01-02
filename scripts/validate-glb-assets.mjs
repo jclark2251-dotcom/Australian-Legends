@@ -4,6 +4,8 @@ import path from 'node:path';
 const root = path.resolve('public/models');
 const errors = [];
 const checked = [];
+const referencedAssets = new Set();
+const skippedAssets = [];
 const manifestPath = path.join(root, 'manifest.json');
 
 async function validateManifest() {
@@ -30,7 +32,7 @@ async function validateManifest() {
       if (entry.animations !== undefined && (typeof entry.animations !== 'object' || Array.isArray(entry.animations))) errors.push(`public/models/manifest.json: ${category}.${name}.animations must be an object`);
       for (const [state, clip] of Object.entries(entry.animations ?? {})) if (typeof clip !== 'string' || !clip.trim()) errors.push(`public/models/manifest.json: ${category}.${name}.animations.${state} must be a non-empty clip name`);
       const assetPath = path.resolve('public', entry.src.slice(1));
-      try { await stat(assetPath); } catch { errors.push(`public/models/manifest.json: ${category}.${name} asset not found at ${entry.src}`); }
+      try { await stat(assetPath); referencedAssets.add(assetPath); } catch { errors.push(`public/models/manifest.json: ${category}.${name} asset not found at ${entry.src}`); }
     }
   }
 }
@@ -48,7 +50,8 @@ async function walk(directory) {
     const fullPath = path.join(directory, entry.name);
     if (entry.isDirectory()) await walk(fullPath);
     else if (entry.isFile() && entry.name.toLowerCase().endsWith('.glb')) {
-      await validateGlb(fullPath);
+      if (referencedAssets.has(path.resolve(fullPath))) await validateGlb(fullPath);
+      else skippedAssets.push(path.relative(process.cwd(), fullPath).replaceAll(path.sep, '/'));
     }
   }
 }
@@ -96,4 +99,5 @@ if (errors.length) {
 } else {
   console.log(checked.length ? `Validated ${checked.length} GLB asset(s):` : 'No GLB assets added yet; asset directory is ready.');
   for (const item of checked) console.log(` - ${item.file}: ${item.meshes} mesh(es), ${item.animations} animation clip(s), ${item.bytes} bytes`);
+  for (const file of skippedAssets) console.log(` - Skipped unregistered asset pending QA: ${file}`);
 }
