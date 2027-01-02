@@ -4,7 +4,23 @@
     "creatures": {
       "Wattlekit": {
         "src": "/models/creatures/From-your-photo.glb",
-        "groundToFloor": true
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Cyndaquil": {
+        "src": "/models/creatures/cyndaquil_pokemon.glb",
+        "groundToFloor": true,
+        "animationProfile": "static"
+      },
+      "Sandshrew": {
+        "src": "/models/creatures/sandshrew.glb",
+        "groundToFloor": true,
+        "animationProfile": "quadruped"
+      },
+      "Sandslash": {
+        "src": "/models/creatures/sandslash.glb",
+        "groundToFloor": true,
+        "animationProfile": "quadruped"
       }
     },
     "characters": {},
@@ -18,12 +34,14 @@
       "idle": "Optional exact animation clip name",
       "walk": "Optional exact animation clip name",
       "run": "Optional exact animation clip name"
-    }
+    },
+    "animationProfile": "Optional procedural animation profile: quadruped or static"
   },
   "notes": [
     "Only add original or properly licensed assets.",
     "Creature entries are keyed by the exact in-game species name.",
     "The runtime loader keeps the procedural species model visible if an asset is absent or fails to load.",
-    "GLB assets should include a sensible ground origin and named Idle, Walk and Run clips where available."
+    "GLB assets should include a sensible ground origin and named Idle, Walk and Run clips where available.",
+    "Sandshrew and Sandslash use their embedded skeleton joints for procedural locomotion when no animation clips are present."
   ]
 }
