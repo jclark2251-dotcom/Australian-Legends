@@ -9,7 +9,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Backpack, BookOpen, Compass, Heart, Menu, X, Zap, Users } from 'lucide-react';
 import BattleOverlay from './BattleOverlay';
 import { FIELD_SPECIES } from './data/creatures';
-import { getAvailableEncounters, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather, type AustralianRegion } from './data/encounters';
+import { getAvailableEncounters, REGIONAL_ENCOUNTERS, type EncounterBehaviour, type EncounterDefinition, type EncounterWeather, type AustralianRegion } from './data/encounters';
 import { createPartyMember, ensureIndividualData, calculateStats, calculateCaptureChance, MOVE_DATA, SPECIES_DATA, experienceProgress, type PartyMember, type StatusCondition, type CaptureBall, CAPTURE_BALLS } from './data/pokemon';
 
 type Panel = 'dex' | 'bag' | 'map' | 'party' | null;
@@ -680,7 +680,11 @@ export default function App() {
     // Unique species keep the existing species-based Pokédex and capture flow intact.
     const spawnPoints=[{x:-9,z:-12},{x:9,z:-15},{x:-13,z:5},{x:13,z:3},{x:3,z:-31},{x:-20,z:-27},{x:20,z:-24},{x:0,z:13}];
     const chosen=new Set<string>(activeRegion==='Red Centre'?['Wattlekit']:[]);
-    const initialPool=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current).filter(entry=>entry.species!=='Wattlekit');
+    // Prefer species active in the current time period, while allowing the habitat's other weather windows.
+    // If that still leaves too few choices, use the region's full native pool so the field never feels empty.
+    const weatherWindows:EncounterWeather[]=['Clear','Overcast','Rain','Dust'];
+    const periodPool=[...new Map(weatherWindows.flatMap(condition=>getAvailableEncounters(activeRegion,worldClockRef.current,condition)).filter(entry=>entry.species!=='Wattlekit').map(entry=>[entry.species,entry])).values()];
+    const initialPool=(periodPool.length>=4?periodPool:REGIONAL_ENCOUNTERS[activeRegion].filter(entry=>entry.species!=='Wattlekit'));
     const candidates:EncounterDefinition[]=[];
     const remaining=[...initialPool];
     while(remaining.length&&candidates.length<(activeRegion==='Red Centre'?5:6)){
@@ -1117,8 +1121,26 @@ export default function App() {
       }
       rainAttribute.needsUpdate=true;
       wildEntities.forEach((entity,index)=>{
+        // Defeated wild Pokémon return to the habitat after a short cooldown.
+        // Reuse the same entity so its loaded GLB and animation rig remain attached.
+        const respawnAt=Number(entity.group.userData.defeatedUntil??0);
+        if(respawnAt>0&&performance.now()>=respawnAt&&entity.encounter){
+          const point=spawnPoints[(index+Math.floor(Math.random()*spawnPoints.length))%spawnPoints.length];
+          entity.group.position.set(point.x,terrainHeightAt(point.x,point.z),point.z);
+          entity.target.set(point.x+(Math.random()-.5)*2,0,point.z+(Math.random()-.5)*2);
+          entity.level=entity.encounter.minLevel+Math.floor(Math.random()*(entity.encounter.maxLevel-entity.encounter.minLevel+1));
+          entity.alpha=Math.random()<(entity.encounter.alphaChance??.045);
+          entity.shiny=Math.random()<1/1024;
+          entity.group.scale.setScalar((entity.group.userData.baseScaleY??1)*(entity.alpha?1.28:1));
+          entity.group.userData.defeatedUntil=0;
+          entity.marker.material=new THREE.MeshBasicMaterial({color:entity.shiny?'#5ee7ff':entity.alpha?'#ff744f':entity.name==='Cacnea'?'#a7d58a':'#ffe29a'});
+          entity.marker.position.set(point.x,.08,point.z);
+          const ref=wildRefs.current.find(item=>item.group===entity.group);
+          if(ref){ref.level=entity.level;ref.alpha=entity.alpha;ref.shiny=entity.shiny;}
+          entity.group.visible=true;entity.marker.visible=true;entity.available=true;
+        }
         const conditions=getAvailableEncounters(activeRegion,worldClockRef.current,weatherRef.current);
-        const available=conditions.some(entry=>entry.species===entity.name)&&!capturedWildRef.current.has(entity.group);
+        const available=!capturedWildRef.current.has(entity.group);
         entity.available=available;
         entity.group.visible=available;entity.marker.visible=available;
         if(!available)return;
@@ -1218,7 +1240,7 @@ export default function App() {
       <button onClick={()=>setPanel(panel==='map'?null:'map')}><Compass/><span>MAP</span></button>
       <button onClick={()=>{setCollectionTab('party');setPanel(panel==='party'?null:'party');}}><Users/><span>POKÉMON</span></button>
     </nav>
-    {battleOpen&&<BattleOverlay party={party} activeIndex={activePartyIndex} enemyName={battleTarget||'Wattlekit'} enemyLevel={battleLevel} enemyAlpha={battleAlpha} enemyRarity={battleRarity} enemyShiny={wildRefs.current.find(entity=>entity.name===battleTarget)?.shiny??false} weather={weather} capsules={ballInventory[selectedBall]??0} captureBall={selectedBall} xpReward={battleRewardXp} onCapture={(enemyHp,status)=>{if((ballInventory[selectedBall]??0)<=0||!battleTarget)return false;const effectiveBall=selectedBall==='Dusk Ball'&&gameHour>=6&&gameHour<18?'Poke Ball':selectedBall;consumeBall(selectedBall);const chance=calculateCaptureChance(battleTarget,enemyHp,100,effectiveBall,status,battleAlpha);return Math.random()<chance;}} onClose={(result,updatedParty,xpEarned,updatedActiveIndex)=>{setBattleOpen(false);setActivePartyIndex(updatedActiveIndex);let finalParty=updatedParty;let capturedFromBattle:PartyMember|null=null;if(result==='capture'){const capturedWild=wildRefs.current.find(entity=>entity.name===battleTarget);if(capturedWild)capturedWildRef.current.add(capturedWild.group);setTeam(current=>current.includes(battleTarget)?current:[...current,battleTarget]);capturedFromBattle={...createPartyMember(battleTarget,battleLevel),shiny:wildRefs.current.find(entity=>entity.name===battleTarget)?.shiny??false};if(finalParty.length<6)finalParty=[...finalParty,capturedFromBattle];}const evolvedNames=finalParty.filter((member,index)=>party[index]&&party[index].name!==member.name).map(member=>member.name);if(evolvedNames.length)setTeam(current=>[...new Set([...current,...evolvedNames])]);setParty(finalParty);setCollection(current=>{let next=[...current];for(let index=0;index<finalParty.length;index++){const updated=finalParty[index],previous=party[index];if(previous&&previous.id===updated.id&&previous.name!==updated.name)next=next.filter(member=>member.id!==previous.id);const found=next.findIndex(member=>member.id===updated.id);if(found>=0)next[found]=updated;else next.push(updated);}if(capturedFromBattle&&finalParty.length>=6)next.push(capturedFromBattle);return next;});const active=finalParty[updatedActiveIndex]??finalParty[0];if(result==='capture')setMessage('Capture successful! '+(capturedFromBattle?.shiny?'Shiny ':'')+battleTarget+(finalParty.length>=6?' was added to your collection.':' joined your party.')+(xpEarned?' Your active Pokémon earned '+xpEarned+' XP.':''));else if(result==='win'){const previousName=party[updatedActiveIndex]?.name??active.name;setMessage('Victory! '+active.name+' earned '+xpEarned+' XP.'+(previousName!==active.name?' It evolved into '+active.name+'!':active.level>(party[updatedActiveIndex]?.level??active.level)?' It grew to Lv. '+active.level+'!':''));}else if(result==='lost')setMessage('Your whole party is exhausted. Use healing herbs from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
+    {battleOpen&&<BattleOverlay party={party} activeIndex={activePartyIndex} enemyName={battleTarget||'Wattlekit'} enemyLevel={battleLevel} enemyAlpha={battleAlpha} enemyRarity={battleRarity} enemyShiny={wildRefs.current.find(entity=>entity.name===battleTarget)?.shiny??false} weather={weather} capsules={ballInventory[selectedBall]??0} captureBall={selectedBall} xpReward={battleRewardXp} onCapture={(enemyHp,status)=>{if((ballInventory[selectedBall]??0)<=0||!battleTarget)return false;const effectiveBall=selectedBall==='Dusk Ball'&&gameHour>=6&&gameHour<18?'Poke Ball':selectedBall;consumeBall(selectedBall);const chance=calculateCaptureChance(battleTarget,enemyHp,100,effectiveBall,status,battleAlpha);return Math.random()<chance;}} onClose={(result,updatedParty,xpEarned,updatedActiveIndex)=>{setBattleOpen(false);setActivePartyIndex(updatedActiveIndex);let finalParty=updatedParty;let capturedFromBattle:PartyMember|null=null;if(result==='capture'){const capturedWild=wildRefs.current.find(entity=>entity.name===battleTarget);if(capturedWild)capturedWildRef.current.add(capturedWild.group);setTeam(current=>current.includes(battleTarget)?current:[...current,battleTarget]);capturedFromBattle={...createPartyMember(battleTarget,battleLevel),shiny:wildRefs.current.find(entity=>entity.name===battleTarget)?.shiny??false};if(finalParty.length<6)finalParty=[...finalParty,capturedFromBattle];}const evolvedNames=finalParty.filter((member,index)=>party[index]&&party[index].name!==member.name).map(member=>member.name);if(evolvedNames.length)setTeam(current=>[...new Set([...current,...evolvedNames])]);setParty(finalParty);setCollection(current=>{let next=[...current];for(let index=0;index<finalParty.length;index++){const updated=finalParty[index],previous=party[index];if(previous&&previous.id===updated.id&&previous.name!==updated.name)next=next.filter(member=>member.id!==previous.id);const found=next.findIndex(member=>member.id===updated.id);if(found>=0)next[found]=updated;else next.push(updated);}if(capturedFromBattle&&finalParty.length>=6)next.push(capturedFromBattle);return next;});const active=finalParty[updatedActiveIndex]??finalParty[0];if(result==='capture')setMessage('Capture successful! '+(capturedFromBattle?.shiny?'Shiny ':'')+battleTarget+(finalParty.length>=6?' was added to your collection.':' joined your party.')+(xpEarned?' Your active Pokémon earned '+xpEarned+' XP.':''));else if(result==='win'){const defeated=wildRefs.current.find(entity=>entity.name===battleTarget);if(defeated)defeated.group.userData.defeatedUntil=performance.now()+7000;const previousName=party[updatedActiveIndex]?.name??active.name;setMessage('Victory! '+active.name+' earned '+xpEarned+' XP.'+(previousName!==active.name?' It evolved into '+active.name+'!':active.level>(party[updatedActiveIndex]?.level??active.level)?' It grew to Lv. '+active.level+'!':''));}else if(result==='lost')setMessage('Your whole party is exhausted. Use healing herbs from your satchel.');else setMessage('You left the battle and returned to the field.');}}/>}
     {panel&&<div className={`panel field-panel${panel==='party'?' party-panel':''}`}>
       <button className="close" onClick={()=>setPanel(null)}><X/></button>
       <small>FIELD COMPANION</small>
