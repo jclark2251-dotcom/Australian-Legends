@@ -477,6 +477,7 @@ export default function App() {
       g.userData.species=name;
       g.userData.motionPhase=Math.random()*Math.PI*2;
       const material=(c:string,rough=.86)=>mat(c,rough);
+      const motion:{tails:THREE.Object3D[];wings:THREE.Object3D[];fins:THREE.Object3D[];heads:THREE.Object3D[];mandibles:THREE.Object3D[]}={tails:[],wings:[],fins:[],heads:[],mandibles:[]};
       const sphere=(p:THREE.Object3D,c:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,segments=20)=>{
         const m=mesh(new THREE.SphereGeometry(1,segments,16),material(c),p,x,y,z);m.scale.set(sx,sy,sz);return m;
       };
@@ -515,7 +516,7 @@ export default function App() {
           const z=.18-i*.22;
           sphere(g,black,0,1.035,z,.43-i*.018,.045,.075,14);
         }
-        const tail=mesh(new THREE.ConeGeometry(.24,.9,10),material(ochre),g,0,.56,-1.02);tail.rotation.x=-Math.PI/2;tail.rotation.z=Math.PI;
+        const tail=mesh(new THREE.ConeGeometry(.24,.9,10),material(ochre),g,0,.56,-1.02);tail.rotation.x=-Math.PI/2;tail.rotation.z=Math.PI;motion.tails.push(tail);
         sphere(g,black,0,.91,-.78,.25,.055,.09);
         // nostrils
         for(const s of [-1,1])sphere(g,black,s*.13,.91,1.33,.035,.025,.025,10);
@@ -530,7 +531,7 @@ export default function App() {
           const mandible=new THREE.Shape();
           mandible.moveTo(0,0);mandible.lineTo(s*.42,-.12);mandible.lineTo(s*.27,-.68);mandible.lineTo(s*.08,-.48);mandible.closePath();
           const geo=new THREE.ShapeGeometry(mandible);
-          const jawMesh=mesh(geo,material(jaw),g,s*.29,.79,.75);jawMesh.scale.set(1,1,.65);
+          const jawMesh=mesh(geo,material(jaw),g,s*.29,.79,.75);jawMesh.scale.set(1,1,.65);motion.mandibles.push(jawMesh);
           sphere(g,dark,s*.37,.96,.56,.13,.16,.07);
           eyes(g,[s*.37],1.19,.61,.105,'#b72f24');
           sphere(g,light,s*.39,.77,.86,.12,.09,.06);
@@ -570,7 +571,7 @@ export default function App() {
         sphere(g,belly,0,1.19,.37,.43,.61,.13);
         sphere(g,dark,0,1.04,.49,.42,.3,.09);
         sphere(g,inner,0,1.03,.57,.32,.2,.055);
-        const head=new THREE.Group();head.position.set(0,2.0,.04);g.add(head);
+        const head=new THREE.Group();head.position.set(0,2.0,.04);g.add(head);motion.heads.push(head);
         sphere(head,blue,0,.08,0,.42,.43,.38,24);
         for(const s of [-1,1]){
           sphere(head,blue,s*.3,.51,-.03,.16,.52,.14);
@@ -586,7 +587,7 @@ export default function App() {
         sphere(head,'#242525',-.06,-.12,.41,.025,.02,.02,10);
         sphere(head,'#242525',.06,-.12,.41,.025,.02,.02,10);
         // Thick tail trails behind the legs.
-        capsule(g,blue,0,.58,-.66,.15,.64,Math.PI/2);
+        const tail=capsule(g,blue,0,.58,-.66,.15,.64,Math.PI/2);motion.tails.push(tail);
         sphere(g,blue,0,.47,-1.02,.13,.12,.27);
         // Joey clearly visible sitting in the pouch.
         sphere(g,baby,0,1.15,.62,.22,.25,.14);
@@ -617,7 +618,7 @@ export default function App() {
         sphere(g,white,0,.98,-.02,.58,.67,.48,24);sphere(g,white,0,1.67,.02,.42,.39,.38,20);
         sphere(g,yellow,0,1.46,.48,.46,.3,.5,20);sphere(g,'#bd8538',0,1.31,.72,.35,.09,.25,16);
         eyes(g,[-.2,.2],1.75,.36,.055,'#263b43');
-        for(const side of [-1,1]){const wing=sphere(g,blue,side*.72,1.12,-.02,.25,.13,.67);wing.rotation.z=side*-.16;capsule(g,yellow,side*.22,.24,.02,.075,.22);sphere(g,yellow,side*.22,.12,.2,.14,.05,.22);}
+        for(const side of [-1,1]){const wing=sphere(g,blue,side*.72,1.12,-.02,.25,.13,.67);wing.rotation.z=side*-.16;motion.wings.push(wing);capsule(g,yellow,side*.22,.24,.02,.075,.22);sphere(g,yellow,side*.22,.12,.2,.14,.05,.22);}
         const tail=cone(g,blue,0,.9,-.72,.2,.55,Math.PI);tail.rotation.x=Math.PI/2;
         sphere(g,dark,0,2.03,-.08,.08,.1,.08,12);
       }else if(name==='Tropius'){
@@ -626,20 +627,20 @@ export default function App() {
         sphere(g,green,0,.92,-.05,.75,.72,.95,24);sphere(g,light,0,.62,.56,.56,.37,.42);
         capsule(g,green,0,1.75,.38,.25,.95,-.12);sphere(g,green,0,2.28,.46,.36,.34,.38);
         eyes(g,[-.16,.16],2.32,.77,.045,'#514b37');
-        for(const side of [-1,1]){const wing=sphere(g,leaf,side*.64,1.36,-.12,.52,.1,.83);wing.rotation.z=side*-.24;for(let i=0;i<2;i++)sphere(g,yellow,side*.19,1.48-i*.2,.79,.11,.17,.1,12);capsule(g,green,side*.43,.38,.04,.16,.42);capsule(g,brown,side*.29,.12,.1,.12,.17);}
+        for(const side of [-1,1]){const wing=sphere(g,leaf,side*.64,1.36,-.12,.52,.1,.83);wing.rotation.z=side*-.24;motion.wings.push(wing);for(let i=0;i<2;i++)sphere(g,yellow,side*.19,1.48-i*.2,.79,.11,.17,.1,12);capsule(g,green,side*.43,.38,.04,.16,.42);capsule(g,brown,side*.29,.12,.1,.12,.17);}
         for(let i=0;i<3;i++)sphere(g,leaf,(i-1)*.25,2.72,-.05,.17,.06,.46,14);
-        const tail=cone(g,green,0,.82,-1.03,.18,.75,Math.PI);tail.rotation.x=Math.PI/2;
+        const tail=cone(g,green,0,.82,-1.03,.18,.75,Math.PI);tail.rotation.x=Math.PI/2;motion.tails.push(tail);
       }else if(name==='Wailmer'){
         const blue='#559dbd',dark='#34718e',white='#d9e7e8',spot='#8bc0d1';
         // Large rounded whale Pokémon with pale underside, side fins and tail flukes.
         sphere(g,blue,0,.92,0,.91,.76,1.03,28);sphere(g,white,0,.52,.12,.72,.28,.78,24);
         sphere(g,blue,0,1.63,-.04,.12,.06,.12,12);
-        for(const side of [-1,1]){const fin=sphere(g,dark,side*.78,.74,-.2,.3,.11,.48,16);fin.rotation.z=side*.3;sphere(g,spot,side*.38,1.35,.46,.11,.08,.08,12);}
-        const tail=mesh(new THREE.SphereGeometry(.38,14,10),material(blue),g,0,.92,-1.02);tail.scale.set(1,.15,.65);
+        for(const side of [-1,1]){const fin=sphere(g,dark,side*.78,.74,-.2,.3,.11,.48,16);fin.rotation.z=side*.3;motion.fins.push(fin);sphere(g,spot,side*.38,1.35,.46,.11,.08,.08,12);}
+        const tail=mesh(new THREE.SphereGeometry(.38,14,10),material(blue),g,0,.92,-1.02);tail.scale.set(1,.15,.65);motion.tails.push(tail);
         for(const side of [-1,1]){const fluke=sphere(g,dark,side*.29,.94,-1.31,.36,.1,.3,14);fluke.rotation.y=side*.35;}
         eyes(g,[-.52,.52],1.18,.72,.055,'#172d39');
       }
-      g.userData.species=name;return g;
+      g.userData.species=name;g.userData.motion=motion;return g;
     };
     type WildEntity={name:string;group:THREE.Group;marker:THREE.Mesh;target:THREE.Vector3;speed:number;phase:number;level:number;rarity:'Common'|'Uncommon'|'Rare';alpha:boolean;shiny:boolean;behaviour:EncounterBehaviour;encounter?:EncounterDefinition;nextWander:number;available:boolean};
     const wattlekitEncounter=getAvailableEncounters('Red Centre',worldClockRef.current,weatherRef.current).find(entry=>entry.species==='Wattlekit');
@@ -1048,6 +1049,7 @@ export default function App() {
         torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,lean,9,dt);
       }
       const footfall=Math.pow(Math.max(0,Math.sin(cycle)),1.4)*gaitBlend;
+      const gearSway=Math.sin(cycle+Math.PI*.22)*gaitBlend;
       const bodyBob=footfall*(sprintingNow?.045:.022);
       torso.position.y=THREE.MathUtils.damp(torso.position.y,torsoBaseY+bodyBob+stepLift*.35-landingSquash*.035,10,dt);
       torso.scale.y=THREE.MathUtils.damp(torso.scale.y,1+bodyBob*.35-landingSquash*.12,12,dt);
@@ -1055,6 +1057,12 @@ export default function App() {
       torso.scale.z=THREE.MathUtils.damp(torso.scale.z,1+landingSquash*.045,12,dt);
       headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,Math.sin(cycle)*.014*gaitBlend+(falling?.035:0),8,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(elapsed*.7)*.025,5,dt);
+      backpack.rotation.x=THREE.MathUtils.damp(backpack.rotation.x,gearSway*(sprintingNow?.075:.035)+(airborne?-.045:0),8,dt);
+      backpack.rotation.z=THREE.MathUtils.damp(backpack.rotation.z,Math.sin(cycle*.5)*.018*gaitBlend,7,dt);
+      bedrollStrap.rotation.x=THREE.MathUtils.damp(bedrollStrap.rotation.x,gearSway*.035,8,dt);
+      bedrollStrap2.rotation.x=THREE.MathUtils.damp(bedrollStrap2.rotation.x,-gearSway*.035,8,dt);
+      pouch.rotation.x=THREE.MathUtils.damp(pouch.rotation.x,gearSway*.06,8,dt);
+      bottleLoop.rotation.z=THREE.MathUtils.damp(bottleLoop.rotation.z,gearSway*.045,8,dt);
       const moteAttribute=moteGeometry.attributes.position as THREE.BufferAttribute;
       for(let i=0;i<moteCount;i++){
         let x=moteAttribute.getX(i)+moteDrift[i*3]*dt+(player.position.x-moteAttribute.getX(i))*0;
@@ -1103,6 +1111,8 @@ export default function App() {
         const stride=moving?Math.sin(elapsed*(entity.behaviour==='burrow'?10:7)+entity.phase):Math.sin(elapsed*1.8+entity.phase);
         entity.group.position.y=entityGround+Math.abs(stride)*idleBob;
         entity.group.rotation.z=THREE.MathUtils.damp(entity.group.rotation.z,moving?Math.sin(elapsed*7+entity.phase)*.045:Math.sin(elapsed*1.2+entity.phase)*.018,5,dt);
+        const creatureMotion=entity.group.userData.motion as {tails:THREE.Object3D[];wings:THREE.Object3D[];fins:THREE.Object3D[];heads:THREE.Object3D[];mandibles:THREE.Object3D[]}|undefined;
+        if(creatureMotion){const pace=moving?1:.42;creatureMotion.tails.forEach((part,i)=>{part.rotation.x=THREE.MathUtils.damp(part.rotation.x,Math.sin(elapsed*(moving?5.4:1.7)+entity.phase+i)*(.13*pace),5,dt);part.rotation.z=THREE.MathUtils.damp(part.rotation.z,Math.sin(elapsed*1.3+entity.phase)*.045,4,dt);});creatureMotion.wings.forEach((part,i)=>{const side=i%2===0?1:-1;part.rotation.x=THREE.MathUtils.damp(part.rotation.x,Math.sin(elapsed*(moving?7.2:1.25)+entity.phase)*(.09*pace),4,dt);part.rotation.z=THREE.MathUtils.damp(part.rotation.z,side*-.16+Math.sin(elapsed*1.1+entity.phase)*.035,4,dt);});creatureMotion.fins.forEach((part,i)=>{part.rotation.z=THREE.MathUtils.damp(part.rotation.z,Math.sin(elapsed*2.8+entity.phase+i)*.12+(i===0?-.3:.3),5,dt);});creatureMotion.heads.forEach(part=>{part.rotation.x=THREE.MathUtils.damp(part.rotation.x,Math.sin(elapsed*1.55+entity.phase)*.035+(moving?-.025:0),4,dt);part.rotation.y=THREE.MathUtils.damp(part.rotation.y,Math.sin(elapsed*.72+entity.phase)*.045,3,dt);});creatureMotion.mandibles.forEach((part,i)=>{part.rotation.y=THREE.MathUtils.damp(part.rotation.y,Math.sin(elapsed*1.7+entity.phase+i*.7)*.025,3,dt);});}
         const breath=1+Math.sin(elapsed*2.4+entity.phase)*.012;
         entity.group.scale.y=THREE.MathUtils.damp(entity.group.scale.y,(entity.group.userData.baseScaleY??1)*breath*(moving?1+Math.abs(stride)*.018:1),5,dt);
         entity.marker.position.x=entity.group.position.x;entity.marker.position.y=entityGround+.08;entity.marker.position.z=entity.group.position.z;
